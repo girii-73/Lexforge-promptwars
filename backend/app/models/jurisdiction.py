@@ -1,4 +1,4 @@
-"""Jurisdiction, sector, and preset configuration schemas."""
+"""Corpus-derived jurisdiction, sector, and dynamically generated demo schemas."""
 
 from __future__ import annotations
 
@@ -8,43 +8,68 @@ from pydantic import BaseModel, Field
 
 
 class Sector(StrEnum):
-    """Supported industry sectors for regulatory overlay analysis."""
+    """Supported industry sectors for regulatory overlay matching."""
 
+    AI = "ai"
     FINTECH = "fintech"
     HEALTH = "health"
     EDTECH = "edtech"
-    AI = "ai"
     TELECOM = "telecom"
     GENERAL = "general"
 
 
 class JurisdictionConfig(BaseModel):
-    """Config-driven definition for a supported regulatory jurisdiction."""
+    """Jurisdiction metadata derived dynamically from ingested corpus sections."""
 
-    code: str = Field(..., min_length=2, max_length=12)
-    name: str = Field(..., min_length=2, max_length=100)
-    region: str = Field(..., min_length=2, max_length=80)
-    regulator: str = Field(..., min_length=2, max_length=160)
-    data_file: str = Field(..., min_length=3, max_length=120)
-    default_enabled: bool = True
+    code: str = Field(..., min_length=2, max_length=16)
+    name: str = Field(..., min_length=2, max_length=120)
+    section_count: int = Field(default=0, ge=0)
+    instruments: list[str] = Field(default_factory=list)
 
 
 class PresetScenario(BaseModel):
-    """Preloaded example scenario shown in the UI."""
+    """Dynamically constructed demo preset derived from loaded corpus capabilities."""
 
-    id: str = Field(..., min_length=2, max_length=64)
-    title: str = Field(..., min_length=2, max_length=120)
-    description: str = Field(..., min_length=5, max_length=300)
-    feature_description: str = Field(..., min_length=10, max_length=4000)
-    jurisdictions: list[str] = Field(..., min_length=1)
+    id: str
+    title: str
+    description: str
+    feature_description: str
+    jurisdictions: list[str]
     sector: Sector
+
+
+class AmendmentPreset(BaseModel):
+    """Dynamically generated simulated amendment preset targeting an existing corpus section."""
+
+    id: str
+    label: str
+    description: str
+    target_section_id: str
+    operation: str
+    new_text: str
+
+
+class CorpusAttribution(BaseModel):
+    """Provenance record for a corpus source."""
+
+    instrument: str
+    jurisdiction: str
+    source_url: str
+    attribution: str
+    retrieved_at: str
+    source_sha256: str
 
 
 class ConfigResponse(BaseModel):
     """Public configuration returned by GET /api/config."""
 
+    disclaimer: str
+    corpus_source: str
+    corpus_section_count: int
     jurisdictions: list[JurisdictionConfig]
     sectors: list[dict[str, str]]
     presets: list[PresetScenario]
+    amendment_presets: list[AmendmentPreset]
+    attributions: list[CorpusAttribution]
     max_feature_chars: int
     provider_mode: str

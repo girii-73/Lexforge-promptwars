@@ -1,0 +1,66 @@
+{
+  "exclusive_pairs": [
+    {
+      "id": "ONT-RETENTION-VS-ERASURE",
+      "action_a": "retain_for_statutory_period",
+      "action_b": "erase_on_request",
+      "conflict_type": "direct_contradiction",
+      "severity": "high",
+      "title": "Mandatory Record Retention vs. Statutory Right to Erasure",
+      "feature_trigger": "long_retention_or_financial_records",
+      "explanation": "One provision mandates retaining identifiable records for a fixed statutory duration while another grants individuals an enforceable right to demand erasure unless segregated under an explicit statutory exemption."
+    },
+    {
+      "id": "ONT-LOCALIZATION-VS-TRANSFER",
+      "action_a": "store_only_in_region",
+      "action_b": "restrict_cross_border_transfer",
+      "conflict_type": "direct_contradiction",
+      "severity": "critical",
+      "title": "Strict Data Localization vs. Cross-Border Processing & Vendor Transfers",
+      "feature_trigger": "cross_border_transfers",
+      "explanation": "Strict in-country storage mandates prohibit keeping persistent copies abroad, clashing with architectures transferring raw data across borders or relying on foreign-hosted transfer mechanisms."
+    },
+    {
+      "id": "ONT-LOCALIZATION-VS-AUDIT",
+      "action_a": "store_only_in_region",
+      "action_b": "grant_regulator_audit_access",
+      "conflict_type": "stricter_overlap",
+      "severity": "high",
+      "title": "In-Region Data Residency vs. Cross-Border Regulator Audit & Examination Mandates",
+      "feature_trigger": "cross_border_transfers",
+      "explanation": "Domestic payment/ICT localization laws restrict offshore data export while foreign supervisory authorities mandate timely production and examination access to compliance records."
+    },
+    {
+      "id": "ONT-BREACH-WINDOW-DIVERGENCE",
+      "action_a": "notify_breach_within_window",
+      "action_b": "notify_breach_within_window",
+      "conflict_type": "stricter_overlap",
+      "severity": "critical",
+      "title": "Divergent Statutory Breach-Notification Time Windows",
+      "feature_trigger": "multi_jurisdiction_storage",
+      "require_distinct_time_bounds": true,
+      "explanation": "Different jurisdictions impose materially stricter incident notification clocks (e.g., shorter hourly limits vs. multi-day ceilings), requiring incident orchestration bound to the strictest numeric window."
+    },
+    {
+      "id": "ONT-AGE-THRESHOLD-DIVERGENCE",
+      "action_a": "require_parental_or_age_consent",
+      "action_b": "require_parental_or_age_consent",
+      "conflict_type": "direct_contradiction",
+      "severity": "high",
+      "title": "Divergent Statutory Age-of-Consent & Minor Authorization Thresholds",
+      "feature_trigger": "minors_present",
+      "require_distinct_time_bounds": true,
+      "explanation": "Jurisdictions enforce incompatible digital age-of-consent thresholds (e.g., under-13 vs. 13-15 opt-in vs. 16 default), causing uniform onboarding flows to violate stricter regional consent gates."
+    },
+    {
+      "id": "ONT-AI-EMOTION-VS-PERMISSIVE",
+      "action_a": "restrict_or_prohibit_ai_emotion",
+      "action_b": "require_explicit_disclosure_consent",
+      "conflict_type": "ambiguity_gap",
+      "severity": "high",
+      "title": "Prohibited / Restricted AI Emotion Inference vs. Disclosure-Based Regimes",
+      "feature_trigger": "ai_emotion_or_biometrics",
+      "explanation": "Strict AI and biometric prohibitions bar emotion inference in sensitive contexts and mandate explicit transparency, contrasting with notice/opt-out regimes that allow collection with disclosure."
+    }
+  ]
+}

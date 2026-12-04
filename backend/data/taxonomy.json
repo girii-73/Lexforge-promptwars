@@ -1,0 +1,58 @@
+{
+  "obligations": {
+    "erasure": {
+      "label": "Erasure & Deletion",
+      "keywords": ["right to erasure", "right to be forgotten", "right to request that a business delete", "destroyed, erased", "delete any personal information", "deletion requirements"],
+      "action": "erase_on_request",
+      "default_modality": "MUST"
+    },
+    "retention": {
+      "label": "Statutory Record Retention",
+      "keywords": ["retain the following documents", "retained by banks", "period of five years", "180 days", "six years from the date", "recordkeeping"],
+      "action": "retain_for_statutory_period",
+      "default_modality": "MUST"
+    },
+    "breach_notification": {
+      "label": "Breach & Incident Notification",
+      "keywords": ["personal data breach", "breach of security safeguards", "breach of unsecured protected health", "report cyber incidents", "72 hours", "6 hours", "60 calendar days"],
+      "action": "notify_breach_within_window",
+      "default_modality": "MUST"
+    },
+    "localization": {
+      "label": "Data Localization & In-Region Storage",
+      "keywords": ["payments data in india", "stored only in india", "within the indian jurisdiction", "systems located in india"],
+      "action": "store_only_in_region",
+      "default_modality": "MUST"
+    },
+    "cross_border_transfer": {
+      "label": "Cross-Border Transfer Restrictions",
+      "keywords": ["third country", "international transfer", "restricted transfer", "transferred to a third party for processing", "appropriate safeguards"],
+      "action": "restrict_cross_border_transfer",
+      "default_modality": "MUST"
+    },
+    "regulator_audit": {
+      "label": "Regulator & Supervisory Audit Access",
+      "keywords": ["investigative powers", "commissioner may", "audit the personal information", "provided to cert-in", "unfettered supervisory access", "records to be made and retained by banks"],
+      "action": "grant_regulator_audit_access",
+      "default_modality": "MUST"
+    },
+    "children_consent": {
+      "label": "Children & Minor Consent",
+      "keywords": ["child's consent", "verifiable parental consent", "under age 13", "at least 16 years old", "less than 16 years of age"],
+      "action": "require_parental_or_age_consent",
+      "default_modality": "MUST"
+    },
+    "ai_emotion_restriction": {
+      "label": "AI & Emotion Recognition Restrictions",
+      "keywords": ["infer emotions", "emotion recognition", "prohibited ai practices", "special categories of personal data", "biometric data"],
+      "action": "restrict_or_prohibit_ai_emotion",
+      "default_modality": "MUST_NOT"
+    },
+    "consent_disclosure": {
+      "label": "Consent & Third-Party Disclosure Controls",
+      "keywords": ["opt out of sale or sharing", "prior consent", "signed and dated written consent", "knowledge and consent of the individual"],
+      "action": "require_explicit_disclosure_consent",
+      "default_modality": "MUST"
+    }
+  }
+}

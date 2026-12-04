@@ -1,0 +1,122 @@
+{
+  "corpus_source": "Team-compiled starter corpus (official public texts)",
+  "generated_at": "2026-12-04T06:38:29.620357+00:00",
+  "total_sections": 30,
+  "fetched_sources": [
+    {
+      "source_id": "EU-GDPR",
+      "jurisdiction": "EU",
+      "instrument": "General Data Protection Regulation (Regulation (EU) 2016/679)",
+      "url": "https://publications.europa.eu/resource/celex/32016R0679",
+      "attribution": "EUR-Lex / Publications Office of the EU (Commission Decision 2011/833/EU)",
+      "source_sha256": "962539af03738bf552319ff4ce42d69e5f95a576307c4dfed7bf87e81b646b9d",
+      "sections_extracted": 7
+    },
+    {
+      "source_id": "EU-AMLD4",
+      "jurisdiction": "EU",
+      "instrument": "Anti-Money Laundering Directive (Directive (EU) 2015/849)",
+      "url": "https://publications.europa.eu/resource/celex/32015L0849",
+      "attribution": "EUR-Lex / Publications Office of the EU (Commission Decision 2011/833/EU)",
+      "source_sha256": "a6b0efbca3c2dfc46f37158c3cb7e9382a81639ce7444107ec992b0168668ab5",
+      "sections_extracted": 2
+    },
+    {
+      "source_id": "EU-AIACT",
+      "jurisdiction": "EU",
+      "instrument": "EU Artificial Intelligence Act (Regulation (EU) 2024/1689)",
+      "url": "https://publications.europa.eu/resource/celex/32024R1689",
+      "attribution": "EUR-Lex / Publications Office of the EU (Commission Decision 2011/833/EU)",
+      "source_sha256": "8f0b656302f9864cc87e040c371f209a9d65ae1a6cecc25ca5eb737e872d721a",
+      "sections_extracted": 2
+    },
+    {
+      "source_id": "US-COPPA",
+      "jurisdiction": "US",
+      "instrument": "Children's Online Privacy Protection Rule (16 CFR Part 312)",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-01-01/title-16.xml?part=312",
+      "attribution": "U.S. Government Public Domain (17 U.S.C. 105) via eCFR API",
+      "source_sha256": "5a29d13e4512092a2d064a62a581031dc75aa99998540e6c2ef24f0dbfc66df9",
+      "sections_extracted": 2
+    },
+    {
+      "source_id": "US-BSA",
+      "jurisdiction": "US",
+      "instrument": "Bank Secrecy Act FinCEN Recordkeeping (31 CFR Part 1020)",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-01-01/title-31.xml?part=1020",
+      "attribution": "U.S. Government Public Domain (17 U.S.C. 105) via eCFR API",
+      "source_sha256": "344bffcbeb3da2f48c1a000442d3f089fb083165e07f49ae77c89c8bce59f251",
+      "sections_extracted": 1
+    },
+    {
+      "source_id": "US-HIPAA",
+      "jurisdiction": "US",
+      "instrument": "HIPAA Privacy, Security & Breach Rules (45 CFR Part 164)",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-01-01/title-45.xml?part=164",
+      "attribution": "U.S. Government Public Domain (17 U.S.C. 105) via eCFR API",
+      "source_sha256": "7c7562759f44a74c2c9242610c90639ef6247d68df423b3df63552d648183545",
+      "sections_extracted": 2
+    },
+    {
+      "source_id": "US-FERPA",
+      "jurisdiction": "US",
+      "instrument": "Family Educational Rights and Privacy Act (34 CFR Part 99)",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-01-01/title-34.xml?part=99",
+      "attribution": "U.S. Government Public Domain (17 U.S.C. 105) via eCFR API",
+      "source_sha256": "f2c009c3826b5a2c1be230851a1ba6237319b9f566797ce9affc576237b3ee89",
+      "sections_extracted": 2
+    },
+    {
+      "source_id": "US-CCPA",
+      "jurisdiction": "US",
+      "instrument": "California Consumer Privacy Act (Cal. Civ. Code 1798.100 et seq.)",
+      "url": "https://cppa.ca.gov/pdf/20260101_ccpa_statute.pdf",
+      "attribution": "California Privacy Protection Agency Official Public Statute PDF",
+      "source_sha256": "d1bb2a12e84d754c87a94d11984d2dbc5613bc47766d0a23bdc4e3a70b876ae1",
+      "sections_extracted": 3
+    },
+    {
+      "source_id": "IN-CERTIN",
+      "jurisdiction": "IN",
+      "instrument": "CERT-In Cyber Security Directions (No. 20(3)/2022-CERT-In)",
+      "url": "https://www.cert-in.org.in/PDF/CERT-In_Directions_70B_28.04.2022.pdf",
+      "attribution": "CERT-In, Ministry of Electronics & IT, Government of India",
+      "source_sha256": "202c2f3953d792dcfb3ecb3634fc82ab75437ee596de89b8d59a211e8e42431f",
+      "sections_extracted": 2
+    },
+    {
+      "source_id": "IN-RBI",
+      "jurisdiction": "IN",
+      "instrument": "RBI Storage of Payment System Data Circular (DPSS.CO.OD No.2785/06.08.005/2017-2018)",
+      "url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11244",
+      "attribution": "Reserve Bank of India Official Public Circular",
+      "source_sha256": "955600b053a46c9a5549c29985bd650570c170d744328b4578cec8c5880bf483",
+      "sections_extracted": 1
+    },
+    {
+      "source_id": "CA-PIPEDA",
+      "jurisdiction": "CA",
+      "instrument": "Personal Information Protection and Electronic Documents Act (S.C. 2000, c. 5)",
+      "url": "https://laws-lois.justice.gc.ca/eng/XML/P-8.6.xml",
+      "attribution": "Department of Justice Canada (Reproduction of Federal Law Order, SI/97-5)",
+      "source_sha256": "f19a69c256d4454b49516a9f78f10642361204534c1da37d0f64c7afbd24d6a1",
+      "sections_extracted": 5
+    },
+    {
+      "source_id": "UK-ICO",
+      "jurisdiction": "UK",
+      "instrument": "UK ICO International Transfers Guidance (UK GDPR Chapter V)",
+      "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/international-transfers/international-transfers-a-guide/",
+      "attribution": "UK Information Commissioner's Office (Open Government Licence v3.0)",
+      "source_sha256": "bb02295ff6c4f72c7327c951e87e6ffef9fa461966485a460715e952bf23a3e0",
+      "sections_extracted": 1
+    }
+  ],
+  "skipped_sources": [
+    {
+      "source_id": "IN-DPDP",
+      "url": "https://www.indiacode.nic.in/bitstream/123456789/22037/1/a2023-22.pdf",
+      "reason": "Zero target sections extracted from downloaded document."
+    }
+  ]
+}
