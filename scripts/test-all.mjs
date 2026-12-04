@@ -25,6 +25,13 @@ function runStep(step) {
 
 const steps = [
   {
+    name: "Starter corpus verbatim verification (scripts/verify_corpus.py)",
+    cmd: pythonBin,
+    args: ["scripts/verify_corpus.py"],
+    cwd: rootDir,
+    useNpm: false,
+  },
+  {
     name: "Backend format check (ruff format)",
     cmd: pythonBin,
     args: ["-m", "ruff", "format", "--check", "app", "tests"],
