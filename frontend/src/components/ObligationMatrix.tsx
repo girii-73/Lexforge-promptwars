@@ -1,17 +1,19 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ObligationStatusBadge, VerificationBadge } from "@/components/StatusBadge";
+import { ObligationStatusBadge, VerbatimVerifiedBadge } from "@/components/StatusBadge";
 import type { ObligationMatrixEntry } from "@/types/lexforge";
 
 interface ObligationMatrixProps {
   entries: ObligationMatrixEntry[];
   jurisdictions: string[];
+  emptyNotices: Record<string, string>;
 }
 
 export const ObligationMatrix = React.memo(function ObligationMatrix({
   entries,
   jurisdictions,
+  emptyNotices,
 }: ObligationMatrixProps) {
   const [selectedJurisdiction, setSelectedJurisdiction] = useState<string>("ALL");
 
@@ -20,13 +22,16 @@ export const ObligationMatrix = React.memo(function ObligationMatrix({
     return entries.filter((entry) => entry.jurisdiction === selectedJurisdiction);
   }, [entries, selectedJurisdiction]);
 
+  const emptyList = Object.entries(emptyNotices);
+
   return (
     <section className="card" aria-labelledby="matrix-heading">
       <div className="section-header">
         <div>
           <h2 id="matrix-heading">Jurisdiction &times; Obligation Matrix</h2>
           <p className="muted">
-            Statutory provisions mapped by parallel Jurisdiction Analysts and Sector Specialist.
+            Every row carries a verbatim excerpt extracted from a corpus section retrieved in this
+            run.
           </p>
         </div>
 
@@ -49,6 +54,16 @@ export const ObligationMatrix = React.memo(function ObligationMatrix({
         </div>
       </div>
 
+      {emptyList.length > 0 && (
+        <div role="status" className="alert-warning" style={{ marginBottom: "0.75rem" }}>
+          {emptyList.map(([jur, notice]) => (
+            <div key={jur}>
+              <strong>{jur}:</strong> {notice}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div
         className="table-scroll"
         role="region"
@@ -57,46 +72,52 @@ export const ObligationMatrix = React.memo(function ObligationMatrix({
       >
         <table className="data-table">
           <caption>
-            Regulatory obligation matrix showing jurisdiction, provision, compliance posture, and
-            source verification status.
+            Corpus-grounded obligation matrix showing jurisdiction, section ID, verbatim statutory
+            quote, posture, and citation verification.
           </caption>
           <thead>
             <tr>
               <th scope="col">Jurisdiction</th>
-              <th scope="col">Instrument &amp; Article</th>
-              <th scope="col">Obligation &amp; Rationale</th>
+              <th scope="col">Instrument &amp; Section</th>
+              <th scope="col">Verbatim Corpus Quote &amp; Rationale</th>
               <th scope="col">Posture</th>
-              <th scope="col">Verification</th>
+              <th scope="col">Citation Gate</th>
             </tr>
           </thead>
           <tbody>
             {filteredEntries.map((row) => (
-              <tr key={`${row.jurisdiction}-${row.provision_id}`}>
+              <tr key={`${row.jurisdiction}-${row.section_id}-${row.topic}`}>
                 <th scope="row">
                   <span className="jur-code">{row.jurisdiction}</span>
                   <span className="jur-name">{row.jurisdiction_name}</span>
                 </th>
                 <td>
                   <div className="provision-title">{row.instrument}</div>
-                  <div className="provision-article">{row.article_section}</div>
-                  <a
-                    href={row.source_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="source-link"
-                  >
-                    Official source ({row.provision_id})
-                  </a>
+                  <div className="provision-article">{row.section_number}</div>
+                  {row.citation.source_url.startsWith("http") ? (
+                    <a
+                      href={row.citation.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="source-link"
+                    >
+                      Official source ({row.section_id})
+                    </a>
+                  ) : (
+                    <span className="pill">{row.section_id}</span>
+                  )}
                 </td>
                 <td>
-                  <p className="cell-text">{row.obligation_summary}</p>
+                  <blockquote className="verbatim-quote">
+                    &ldquo;{row.citation.verbatim_quote}&rdquo;
+                  </blockquote>
                   <p className="cell-rationale">{row.applicability_rationale}</p>
                 </td>
                 <td>
                   <ObligationStatusBadge status={row.status} />
                 </td>
                 <td>
-                  <VerificationBadge verified={row.verified} />
+                  <VerbatimVerifiedBadge />
                 </td>
               </tr>
             ))}

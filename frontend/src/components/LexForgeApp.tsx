@@ -2,13 +2,17 @@
 
 import dynamic from "next/dynamic";
 import React, { useCallback, useEffect, useState } from "react";
+import { AmendmentPanel } from "@/components/AmendmentPanel";
+import { CitationAuditPanel } from "@/components/CitationAuditPanel";
 import { ConflictsList } from "@/components/ConflictsList";
 import { FeatureForm } from "@/components/FeatureForm";
 import { FeatureProfileCard } from "@/components/FeatureProfileCard";
+import { LoadCorpusPanel } from "@/components/LoadCorpusPanel";
 import { ObligationMatrix } from "@/components/ObligationMatrix";
 import { ResolutionsPanel } from "@/components/ResolutionsPanel";
+import { SpecAndArchitecturePanel } from "@/components/SpecAndArchitecturePanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { fetchConfig, streamAnalysis } from "@/lib/api";
+import { fetchConfig, MANDATORY_DISCLAIMER, streamAnalysis, submitAmendment } from "@/lib/api";
 import type {
   AgentTraceEvent,
   AnalysisReport,
@@ -31,82 +35,18 @@ const ReportExportBar = dynamic(
   { ssr: true }
 );
 
-const FALLBACK_CONFIG: ConfigResponse = {
-  jurisdictions: [
-    {
-      code: "EU",
-      name: "European Union",
-      region: "Europe (EEA)",
-      regulator: "EDPB / European Commission / AI Office",
-      data_file: "eu.json",
-      default_enabled: true,
-    },
-    {
-      code: "US",
-      name: "United States (Federal & California)",
-      region: "North America",
-      regulator: "FTC / FinCEN / HHS OCR / CPPA",
-      data_file: "us.json",
-      default_enabled: true,
-    },
-    {
-      code: "IN",
-      name: "India",
-      region: "South Asia",
-      regulator: "Data Protection Board / CERT-In / RBI",
-      data_file: "in.json",
-      default_enabled: true,
-    },
-    {
-      code: "UK",
-      name: "United Kingdom",
-      region: "Europe (UK)",
-      regulator: "ICO / Ofcom / FCA",
-      data_file: "uk.json",
-      default_enabled: true,
-    },
-    {
-      code: "CN",
-      name: "China",
-      region: "East Asia",
-      regulator: "CAC / PBOC",
-      data_file: "cn.json",
-      default_enabled: true,
-    },
-  ],
-  sectors: [
-    { value: "ai", label: "Artificial Intelligence & Automation" },
-    { value: "fintech", label: "FinTech & Payments" },
-    { value: "health", label: "Health & Wellness" },
-    { value: "edtech", label: "EdTech & Education" },
-    { value: "telecom", label: "Telecom & Voice Communications" },
-    { value: "general", label: "General Consumer SaaS" },
-  ],
-  presets: [
-    {
-      id: "preset-voice-support-ai",
-      title: "Demo: AI Voice Support & Emotion Assistant (13+)",
-      description: "Global voice support with emotion inference, 5-year retention, and 13+ users.",
-      feature_description:
-        "AI-powered customer support assistant that records voice calls, detects customer emotion, stores transcripts for 5 years, shares data with a US analytics vendor, and is available to users aged 13+ in the EU, California, India, UK, and China.",
-      jurisdictions: ["EU", "US", "IN", "UK", "CN"],
-      sector: "ai",
-    },
-  ],
-  max_feature_chars: 4000,
-  provider_mode: "mock",
-};
-
 interface LexForgeAppProps {
   initialConfig?: ConfigResponse;
 }
 
 export function LexForgeApp({ initialConfig }: LexForgeAppProps) {
-  const [config, setConfig] = useState<ConfigResponse>(initialConfig ?? FALLBACK_CONFIG);
+  const [config, setConfig] = useState<ConfigResponse | null>(initialConfig ?? null);
   const [configError, setConfigError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [traceEvents, setTraceEvents] = useState<AgentTraceEvent[]>([]);
+  const [midRunEvents, setMidRunEvents] = useState<Array<{ event: string; summary: string }>>([]);
   const [report, setReport] = useState<AnalysisReport | null>(null);
 
   useEffect(() => {
@@ -119,28 +59,80 @@ export function LexForgeApp({ initialConfig }: LexForgeAppProps) {
       })
       .catch((err: unknown) => {
         if ((err as { name?: string }).name === "AbortError") return;
-        setConfigError("Backend configuration unavailable; displaying default offline schema.");
+        setConfigError(
+          err instanceof Error
+            ? err.message
+            : "Backend corpus unavailable. Start the API or verify CORPUS_DIR."
+        );
       });
     return () => controller.abort();
   }, [initialConfig]);
 
-  const handleAnalyze = useCallback(async (request: AnalysisRequest) => {
-    setIsAnalyzing(true);
-    setAnalysisError(null);
-    setTraceEvents([]);
-    setReport(null);
+  const handleAnalyze = useCallback(
+    async (request: AnalysisRequest, withMidRunAmendment: boolean) => {
+      setIsAnalyzing(true);
+      setAnalysisError(null);
+      setTraceEvents([]);
+      setMidRunEvents([]);
+      setReport(null);
 
-    try {
-      const completed = await streamAnalysis(request, (event) => {
-        setTraceEvents((prev) => [...prev, event]);
-      });
-      setReport(completed);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to complete regulatory analysis.";
-      setAnalysisError(msg);
-    } finally {
-      setIsAnalyzing(false);
-    }
+      const plannedRunId = `RUN-${Date.now().toString(36).toUpperCase()}`;
+      setActiveRunId(plannedRunId);
+      let midRunSent = false;
+
+      try {
+        const completed = await streamAnalysis(
+          request,
+          {
+            onRunStarted: (rid) => {
+              setActiveRunId(rid);
+              const preset = config?.amendment_presets[0];
+              if (withMidRunAmendment && preset && !midRunSent) {
+                midRunSent = true;
+                void submitAmendment({
+                  runId: rid,
+                  amendment: {
+                    id: preset.id,
+                    target_section_id: preset.target_section_id,
+                    operation: preset.operation,
+                    new_text: preset.new_text,
+                    label: preset.label,
+                  },
+                });
+              }
+            },
+            onTrace: (event) => {
+              setTraceEvents((prev) => [...prev, event]);
+            },
+            onAmendmentEvent: (eventName, payload) => {
+              setMidRunEvents((prev) => [
+                ...prev,
+                { event: eventName, summary: JSON.stringify(payload).slice(0, 220) },
+              ]);
+            },
+          },
+          {
+            runId: plannedRunId,
+            checkpointDelay: withMidRunAmendment ? 0.6 : 0,
+          }
+        );
+        setReport(completed);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Failed to complete regulatory analysis.";
+        setAnalysisError(msg);
+      } finally {
+        setIsAnalyzing(false);
+        setActiveRunId(null);
+      }
+    },
+    [config]
+  );
+
+  const handleCorpusUpdated = useCallback((nextConfig: ConfigResponse) => {
+    setConfig(nextConfig);
+    setReport(null);
+    setTraceEvents([]);
+    setMidRunEvents([]);
   }, []);
 
   return (
@@ -159,37 +151,54 @@ export function LexForgeApp({ initialConfig }: LexForgeAppProps) {
               <h1>LexForge</h1>
             </div>
             <p className="brand-subtitle">
-              Multi-Agent Cross-Jurisdictional Regulatory Conflict Resolver
+              Corpus-Grounded Multi-Agent Legal-Engineering Conflict Resolver
             </p>
           </div>
           <nav aria-label="Workspace controls" className="header-actions">
-            <span className="pill">Engine mode: {config.provider_mode}</span>
+            {config && <span className="pill">Corpus: {config.corpus_source}</span>}
+            {config && <span className="pill">Engine: {config.provider_mode}</span>}
             <ThemeToggle />
           </nav>
         </div>
       </header>
 
       <main id="main-content" className="main-container" tabIndex={-1}>
-        <aside className="disclaimer-banner" aria-label="Legal disclaimer">
-          <strong>Informational engineering tool — NOT legal advice.</strong> LexForge maps proposed
-          product features against seeded regulatory provisions. Any low-confidence or unverified
-          statutory items are explicitly flagged as <em>&ldquo;Needs human legal review&rdquo;</em>.
+        <aside className="disclaimer-banner" aria-label="Mandatory disclaimer">
+          <strong>Disclaimer:</strong> {config?.disclaimer ?? MANDATORY_DISCLAIMER}
         </aside>
 
         {configError && (
-          <div role="status" className="alert-warning">
+          <div role="alert" className="alert-error">
             {configError}
           </div>
         )}
 
-        <FeatureForm
-          jurisdictions={config.jurisdictions}
-          sectors={config.sectors}
-          presets={config.presets}
-          maxFeatureChars={config.max_feature_chars}
-          isAnalyzing={isAnalyzing}
-          onSubmit={handleAnalyze}
-        />
+        {config ? (
+          <>
+            <LoadCorpusPanel
+              config={config}
+              isBusy={isAnalyzing}
+              onCorpusUpdated={handleCorpusUpdated}
+            />
+
+            <FeatureForm
+              key={`${config.corpus_source}-${config.corpus_section_count}-${config.jurisdictions.map((j) => j.code).join(",")}`}
+              jurisdictions={config.jurisdictions}
+              sectors={config.sectors}
+              presets={config.presets}
+              maxFeatureChars={config.max_feature_chars}
+              isAnalyzing={isAnalyzing}
+              hasAmendmentPreset={config.amendment_presets.length > 0}
+              onSubmit={handleAnalyze}
+            />
+          </>
+        ) : (
+          !configError && (
+            <section className="card" aria-label="Loading corpus configuration">
+              <p className="muted">Loading active regulatory corpus...</p>
+            </section>
+          )
+        )}
 
         {analysisError && (
           <div role="alert" className="alert-error">
@@ -206,16 +215,20 @@ export function LexForgeApp({ initialConfig }: LexForgeAppProps) {
           />
         )}
 
+        {config && (isAnalyzing || report !== null) && (
+          <AmendmentPanel
+            key={`amd-${config.corpus_source}-${config.corpus_section_count}-${config.jurisdictions.map((j) => j.code).join(",")}`}
+            amendmentPresets={config.amendment_presets}
+            activeRunId={activeRunId}
+            isAnalyzing={isAnalyzing}
+            report={report}
+            midRunEvents={midRunEvents}
+            onReportAmended={(updated) => setReport(updated)}
+          />
+        )}
+
         {report && (
           <div className="results-stack" aria-label="Analysis results">
-            {report.human_review_required && (
-              <div role="status" className="alert-warning">
-                <strong>Human legal review required:</strong> {report.unverified_count} cited
-                provision item(s) or scope boundaries require counsel verification prior to
-                deployment.
-              </div>
-            )}
-
             <div className="summary-two-col">
               <RiskBreakdownPanel risk={report.risk_breakdown} />
               <FeatureProfileCard profile={report.feature_profile} />
@@ -223,20 +236,30 @@ export function LexForgeApp({ initialConfig }: LexForgeAppProps) {
 
             <ReportExportBar report={report} />
 
-            <ConflictsList conflicts={report.conflicts} />
+            <ConflictsList conflicts={report.conflicts} clauseMatrix={report.clause_matrix} />
 
-            <ObligationMatrix entries={report.matrix} jurisdictions={report.jurisdictions} />
+            <SpecAndArchitecturePanel specVersions={report.spec_versions} />
 
-            <ResolutionsPanel resolutions={report.resolutions} />
+            <ObligationMatrix
+              entries={report.matrix}
+              jurisdictions={report.jurisdictions}
+              emptyNotices={report.empty_jurisdictions_notices}
+            />
+
+            <ResolutionsPanel workarounds={report.workarounds} />
+
+            <CitationAuditPanel
+              citationAudit={report.citation_audit}
+              rightsGuardAudit={report.rights_guard_audit}
+              retrievalLog={report.retrieval_log}
+              droppedCount={report.ungrounded_dropped_count}
+            />
           </div>
         )}
       </main>
 
       <footer className="site-footer">
-        <p>
-          LexForge — Informational regulatory mapping only; not legal advice. Built with
-          deterministic rules + grounded verification.
-        </p>
+        <p>{config?.disclaimer ?? MANDATORY_DISCLAIMER}</p>
       </footer>
     </div>
   );

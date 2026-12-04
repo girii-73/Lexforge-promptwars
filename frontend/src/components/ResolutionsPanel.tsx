@@ -1,73 +1,89 @@
 "use client";
 
 import React from "react";
-import { SeverityBadge } from "@/components/StatusBadge";
-import type { ResolutionStrategy, StrategyType } from "@/types/lexforge";
+import { SeverityBadge, VerbatimVerifiedBadge } from "@/components/StatusBadge";
+import type { WorkaroundProposal } from "@/types/lexforge";
 
 interface ResolutionsPanelProps {
-  resolutions: ResolutionStrategy[];
+  workarounds: WorkaroundProposal[];
 }
 
-const STRATEGY_LABELS: Record<StrategyType, string> = {
-  geo_fencing: "Geo-Fencing",
-  strictest_common_denominator: "Strictest Common Denominator",
-  regional_data_architecture: "Regional Data Architecture",
-  consent_flow_variants: "Consent-Flow Variants",
-  feature_flags: "Feature Flags",
-  contractual_mechanisms: "Contractual Mechanisms",
-};
-
 export const ResolutionsPanel = React.memo(function ResolutionsPanel({
-  resolutions,
+  workarounds,
 }: ResolutionsPanelProps) {
   return (
     <section className="card" aria-labelledby="resolutions-heading">
       <div className="section-header">
         <div>
-          <h2 id="resolutions-heading">Ranked Resolution Strategies</h2>
+          <h2 id="resolutions-heading">Legally Defensible Technical Workarounds</h2>
           <p className="muted">
-            Actionable engineering and contractual mitigations ranked by conflict coverage and
-            residual risk.
+            Ranked engineering workarounds grounded in corpus citations and gated by Rights Guard
+            (never weakening mandatory rights).
           </p>
         </div>
       </div>
 
       <div className="resolution-grid">
-        {resolutions.map((strategy) => (
-          <article key={strategy.id} className="resolution-card">
+        {workarounds.map((wk) => (
+          <article key={wk.id} className="resolution-card">
             <div className="resolution-top">
-              <span className="rank-pill">Rank #{strategy.rank}</span>
-              <span className="pill">{STRATEGY_LABELS[strategy.strategy_type]}</span>
-              <span className="pill">Effectiveness: {strategy.effectiveness_score}/100</span>
+              <span className="rank-pill">Rank #{wk.rank}</span>
+              <span className="pill">{wk.strategy_kind}</span>
+              {wk.status === "irreducible_conflict" ? (
+                <span className="badge badge-critical">Irreducible Conflict</span>
+              ) : (
+                <VerbatimVerifiedBadge />
+              )}
+              <span className="pill">Effectiveness: {wk.effectiveness_score}/100</span>
             </div>
 
-            <h3>{strategy.title}</h3>
-            <p>{strategy.summary}</p>
+            <h3>{wk.title}</h3>
+            <p>{wk.summary}</p>
 
             <div className="resolution-meta">
               <span>
-                <strong>Effort:</strong> {strategy.engineering_effort.toUpperCase()}
+                <strong>Effort:</strong> {wk.engineering_effort.toUpperCase()}
               </span>
               <span className="inline-badge-wrap">
                 <strong>Residual Risk:</strong>
-                <SeverityBadge severity={strategy.residual_risk} />
+                <SeverityBadge severity={wk.residual_risk} />
               </span>
             </div>
 
-            <div className="resolution-lists">
+            {wk.citations.length > 0 && (
               <div>
-                <h4>Implementation steps</h4>
-                <ul>
-                  {strategy.implementation_steps.map((step, i) => (
-                    <li key={`${strategy.id}-step-${i}`}>{step}</li>
+                <h4>Supporting Corpus Citations</h4>
+                <ul className="citation-list">
+                  {wk.citations.map((cite) => (
+                    <li key={`${wk.id}-${cite.section_id}`} className="citation-row">
+                      <div>
+                        <strong>
+                          [{cite.jurisdiction}] {cite.section_id}:
+                        </strong>{" "}
+                        <span>&ldquo;{cite.verbatim_quote.slice(0, 180)}...&rdquo;</span>
+                      </div>
+                    </li>
                   ))}
                 </ul>
               </div>
+            )}
+
+            <div className="resolution-lists">
+              {wk.implementation_steps.length > 0 && (
+                <div>
+                  <h4>Implementation steps</h4>
+                  <ul>
+                    {wk.implementation_steps.map((step, i) => (
+                      <li key={`${wk.id}-step-${i}`}>{step}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div>
                 <h4>Trade-offs</h4>
                 <ul>
-                  {strategy.trade_offs.map((tradeoff, i) => (
-                    <li key={`${strategy.id}-trade-${i}`}>{tradeoff}</li>
+                  {wk.trade_offs.map((tradeoff, i) => (
+                    <li key={`${wk.id}-trade-${i}`}>{tradeoff}</li>
                   ))}
                 </ul>
               </div>

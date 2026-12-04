@@ -15,7 +15,8 @@ interface FeatureFormProps {
   presets: PresetScenario[];
   maxFeatureChars: number;
   isAnalyzing: boolean;
-  onSubmit: (request: AnalysisRequest) => void;
+  hasAmendmentPreset: boolean;
+  onSubmit: (request: AnalysisRequest, withMidRunAmendment: boolean) => void;
 }
 
 export function FeatureForm({
@@ -24,6 +25,7 @@ export function FeatureForm({
   presets,
   maxFeatureChars,
   isAnalyzing,
+  hasAmendmentPreset,
   onSubmit,
 }: FeatureFormProps) {
   const defaultPreset = presets[0];
@@ -33,7 +35,7 @@ export function FeatureForm({
   const [selectedJurisdictions, setSelectedJurisdictions] = useState<string[]>(
     defaultPreset?.jurisdictions ?? jurisdictions.map((j) => j.code)
   );
-  const [sector, setSector] = useState<Sector>(defaultPreset?.sector ?? "ai");
+  const [sector, setSector] = useState<Sector>(defaultPreset?.sector ?? "fintech");
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const applyPreset = (preset: PresetScenario) => {
@@ -50,8 +52,7 @@ export function FeatureForm({
     );
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const validateAndRun = (withMidRunAmendment: boolean) => {
     const cleaned = featureDescription.trim();
     if (cleaned.length < 10) {
       setValidationError("Describe the proposed product feature using at least 10 characters.");
@@ -64,32 +65,39 @@ export function FeatureForm({
       return;
     }
     if (selectedJurisdictions.length === 0) {
-      setValidationError("Select at least one target jurisdiction to analyze.");
+      setValidationError("Select at least one corpus jurisdiction to analyze.");
       return;
     }
     setValidationError(null);
-    onSubmit({
-      feature_description: cleaned,
-      jurisdictions: selectedJurisdictions,
-      sector,
-    });
+    onSubmit(
+      {
+        feature_description: cleaned,
+        jurisdictions: selectedJurisdictions,
+        sector,
+      },
+      withMidRunAmendment
+    );
+  };
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    validateAndRun(false);
   };
 
   return (
     <section className="card" aria-labelledby="input-heading">
       <div className="section-header">
         <div>
-          <h2 id="input-heading">Proposed Product Feature &amp; Scope</h2>
+          <h2 id="input-heading">Proposed Product Feature &amp; Corpus Scope</h2>
           <p className="muted">
-            Describe the product capability, pick target jurisdictions and sector, or load one of
-            the presets below.
+            Jurisdictions and demo presets below are derived dynamically from the active corpus.
           </p>
         </div>
       </div>
 
       {presets.length > 0 && (
-        <div className="preset-bar" aria-label="Example presets">
-          <span className="preset-label">Example presets:</span>
+        <div className="preset-bar" aria-label="Corpus-derived demo presets">
+          <span className="preset-label">Corpus-derived demo presets:</span>
           <div className="preset-buttons">
             {presets.map((preset) => (
               <button
@@ -124,18 +132,18 @@ export function FeatureForm({
               setFeatureDescription(e.target.value);
               setValidationError(null);
             }}
-            placeholder="Describe what data the feature collects, AI usage, user age thresholds, retention periods, and cross-border vendor transfers..."
+            placeholder="Describe data flows, retention windows, cross-border transfers, user age, and AI/audit handling..."
             aria-describedby="feature-char-count feature-help"
             required
           />
           <p id="feature-help" className="field-hint">
-            Treated as untrusted input with prompt-injection delimiting; not logged by default.
+            Treated as untrusted input with prompt-injection delimiting; never logged by default.
           </p>
         </div>
 
         <div className="form-grid">
           <fieldset className="form-fieldset">
-            <legend>Target jurisdictions</legend>
+            <legend>Active corpus jurisdictions</legend>
             <div className="checkbox-grid">
               {jurisdictions.map((jur) => {
                 const checked = selectedJurisdictions.includes(jur.code);
@@ -153,7 +161,7 @@ export function FeatureForm({
                       <strong>
                         {jur.code} — {jur.name}
                       </strong>
-                      <small>{jur.regulator}</small>
+                      <small>{jur.section_count} section(s) in corpus</small>
                     </span>
                   </label>
                 );
@@ -177,7 +185,7 @@ export function FeatureForm({
               ))}
             </select>
             <p className="field-hint">
-              Applies sector specialist checks (AML/RBI, HIPAA, FERPA, EU AI Act, ePrivacy).
+              Applies taxonomy tag overlays across the loaded corpus sections.
             </p>
           </div>
         </div>
@@ -192,6 +200,16 @@ export function FeatureForm({
           <button type="submit" className="btn-primary" disabled={isAnalyzing}>
             {isAnalyzing ? "Running multi-agent analysis..." : "Analyze Regulatory Conflicts"}
           </button>
+          {hasAmendmentPreset && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => validateAndRun(true)}
+              disabled={isAnalyzing}
+            >
+              Run &amp; Inject Demo Amendment Mid-Run
+            </button>
+          )}
           <button
             type="button"
             className="btn-secondary"
