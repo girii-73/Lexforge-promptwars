@@ -1,0 +1,16 @@
+{
+  "name": "lexforge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LexForge — Cross-jurisdictional regulatory conflict resolver",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "test": "node scripts/test-all.mjs",
+    "test:backend": "node scripts/run-backend.mjs pytest --cov=app --cov-report=term-missing",
+    "test:frontend": "npm --prefix frontend test",
+    "test:e2e": "npm --prefix frontend run test:e2e",
+    "lint": "node scripts/run-backend.mjs ruff check app tests && npm --prefix frontend run lint && npm --prefix frontend run format:check",
+    "typecheck": "node scripts/run-backend.mjs mypy app && npm --prefix frontend run typecheck",
+    "audit": "node scripts/run-backend.mjs pip-audit -r requirements.txt && npm --prefix frontend audit --audit-level=high"
+  }
+}
