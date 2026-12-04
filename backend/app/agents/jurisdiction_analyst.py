@@ -116,13 +116,13 @@ def _classify_obligation(
         )
 
     if (
-        "aml" in tags
+        ("aml" in tags or "payment_data" in tags)
         and sector != Sector.FINTECH
         and "financial_identity_payment_data" not in profile.data_categories
     ):
         return (
             ObligationStatus.NOT_TRIGGERED,
-            "AML retention duty applies only to obliged financial/payment records.",
+            "AML and payment localization duties apply only to obliged financial/payment records.",
         )
 
     return (

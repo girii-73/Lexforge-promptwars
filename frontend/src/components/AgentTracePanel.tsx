@@ -26,6 +26,20 @@ export function AgentTracePanel({
 }: AgentTracePanelProps) {
   const latest = events[events.length - 1];
 
+  // Collapse started -> completed/degraded/failed updates per (step, agent_name) card.
+  const latestPerAgent: AgentTraceEvent[] = [];
+  const indexByKey = new Map<string, number>();
+  for (const ev of events) {
+    const key = `${ev.step}:${ev.agent_name}`;
+    const existingIdx = indexByKey.get(key);
+    if (existingIdx === undefined) {
+      indexByKey.set(key, latestPerAgent.length);
+      latestPerAgent.push(ev);
+    } else {
+      latestPerAgent[existingIdx] = ev;
+    }
+  }
+
   return (
     <section className="card" aria-labelledby="trace-heading">
       <div className="section-header">
@@ -48,15 +62,15 @@ export function AgentTracePanel({
           ? latest
             ? `${latest.agent_name} — ${latest.message}`
             : "Initializing orchestrator..."
-          : events.length > 0
-            ? `Completed in ${events.length} trace step(s).`
+          : latestPerAgent.length > 0
+            ? `Completed across ${latestPerAgent.length} agent step(s).`
             : "Ready to run analysis."}
       </div>
 
-      {events.length > 0 && (
+      {latestPerAgent.length > 0 && (
         <ol className="trace-list">
-          {events.map((ev, index) => (
-            <li key={`${ev.step}-${ev.agent_name}-${ev.status}-${index}`} className="trace-item">
+          {latestPerAgent.map((ev) => (
+            <li key={`${ev.step}-${ev.agent_name}`} className="trace-item">
               <div className="trace-item-top">
                 <span className="trace-agent">{ev.agent_name}</span>
                 <span className={`trace-status trace-status-${ev.status}`}>
