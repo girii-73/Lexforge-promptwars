@@ -10,13 +10,17 @@ from collections.abc import AsyncIterator
 from threading import Lock
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
 from app.agents.orchestrator import LexForgeOrchestrator
-from app.config import Settings
-from app.knowledge.loader import KnowledgeCorpus
-from app.models.analysis import AnalysisReport, AnalysisRequest
+from app.config import MANDATORY_DISCLAIMER, Settings
+from app.knowledge.corpus_adapter import EmptyCorpusError, ingest_uploaded_files, load_corpus
+from app.models.analysis import (
+    AnalysisReport,
+    AnalysisRequest,
+    AppliedAmendmentRequest,
+)
 from app.models.jurisdiction import ConfigResponse, Sector
 
 logger = logging.getLogger("lexforge.api")
@@ -32,9 +36,11 @@ _SECTOR_METADATA: list[dict[str, str]] = [
     {"value": Sector.GENERAL.value, "label": "General Consumer SaaS"},
 ]
 
+_MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
 
 class ReportStore:
-    """Bounded in-memory store for recent reports to support export downloads."""
+    """Bounded in-memory store for recent reports to support export and amendment diffs."""
 
     def __init__(self, max_items: int = 64) -> None:
         self._max_items = max_items
@@ -59,10 +65,6 @@ def _get_orchestrator(request: Request) -> LexForgeOrchestrator:
     return request.app.state.orchestrator  # type: ignore[no-any-return]
 
 
-def _get_corpus(request: Request) -> KnowledgeCorpus:
-    return request.app.state.corpus  # type: ignore[no-any-return]
-
-
 def _get_report_store(request: Request) -> ReportStore:
     return request.app.state.report_store  # type: ignore[no-any-return]
 
@@ -71,9 +73,27 @@ def _get_app_settings(request: Request) -> Settings:
     return request.app.state.settings  # type: ignore[no-any-return]
 
 
+def _build_config_response(
+    orchestrator: LexForgeOrchestrator, settings: Settings
+) -> ConfigResponse:
+    corpus = orchestrator.corpus
+    return ConfigResponse(
+        disclaimer=MANDATORY_DISCLAIMER,
+        corpus_source=corpus.corpus_source,
+        corpus_section_count=len(corpus.sections_by_id),
+        jurisdictions=list(corpus.jurisdictions.values()),
+        sectors=_SECTOR_METADATA,
+        presets=corpus.presets,
+        amendment_presets=corpus.amendment_presets,
+        attributions=corpus.attributions,
+        max_feature_chars=settings.max_feature_chars,
+        provider_mode=settings.provider_mode,
+    )
+
+
 def _validate_request_constraints(
     payload: AnalysisRequest,
-    corpus: KnowledgeCorpus,
+    orchestrator: LexForgeOrchestrator,
     settings: Settings,
 ) -> None:
     if len(payload.feature_description) > settings.max_feature_chars:
@@ -82,56 +102,99 @@ def _validate_request_constraints(
             detail=f"feature_description exceeds max allowed length of {settings.max_feature_chars} characters.",
         )
     try:
-        corpus.validate_jurisdictions(payload.jurisdictions)
+        orchestrator.corpus.validate_jurisdictions(payload.jurisdictions)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/health")
 async def health_check(
-    corpus: Annotated[KnowledgeCorpus, Depends(_get_corpus)],
+    orchestrator: Annotated[LexForgeOrchestrator, Depends(_get_orchestrator)],
     settings: Annotated[Settings, Depends(_get_app_settings)],
 ) -> dict[str, object]:
-    """Return service health, corpus counts, and active provider mode (no secrets)."""
+    """Return service health, corpus provenance, and active provider mode (no secrets)."""
+    corpus = orchestrator.corpus
     return {
         "status": "ok",
         "version": settings.app_version,
+        "disclaimer": MANDATORY_DISCLAIMER,
+        "corpus_source": corpus.corpus_source,
         "provider_mode": settings.provider_mode,
         "jurisdictions_loaded": len(corpus.jurisdictions),
-        "provisions_loaded": len(corpus.provisions_by_id),
+        "sections_loaded": len(corpus.sections_by_id),
     }
 
 
 @router.get("/config", response_model=ConfigResponse)
 async def get_config(
-    corpus: Annotated[KnowledgeCorpus, Depends(_get_corpus)],
+    orchestrator: Annotated[LexForgeOrchestrator, Depends(_get_orchestrator)],
     settings: Annotated[Settings, Depends(_get_app_settings)],
 ) -> ConfigResponse:
-    """Return supported jurisdictions, sectors, presets, and limits."""
-    return ConfigResponse(
-        jurisdictions=list(corpus.jurisdictions.values()),
-        sectors=_SECTOR_METADATA,
-        presets=corpus.presets,
-        max_feature_chars=settings.max_feature_chars,
-        provider_mode=settings.provider_mode,
-    )
+    """Return corpus-derived jurisdictions, sectors, demo presets, attributions, and disclaimer."""
+    return _build_config_response(orchestrator, settings)
+
+
+@router.post("/corpus", response_model=ConfigResponse)
+async def upload_corpus(
+    request: Request,
+    files: Annotated[list[UploadFile], File(...)],
+    orchestrator: Annotated[LexForgeOrchestrator, Depends(_get_orchestrator)],
+    settings: Annotated[Settings, Depends(_get_app_settings)],
+) -> ConfigResponse:
+    """Ingest judge-supplied .json/.md/.txt/.html/.pdf corpus files for the current session."""
+    if not files:
+        raise HTTPException(status_code=422, detail="At least one corpus file must be uploaded.")
+
+    raw_items: list[tuple[str, bytes]] = []
+    for upload in files:
+        content = await upload.read()
+        if len(content) > _MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Uploaded file '{upload.filename}' exceeds 5 MiB size limit.",
+            )
+        raw_items.append((upload.filename or "uploaded.txt", content))
+
+    try:
+        new_corpus = ingest_uploaded_files(raw_items, allow_synthetic=False)
+    except (ValueError, EmptyCorpusError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    orchestrator.replace_corpus(new_corpus)
+    request.app.state.corpus = new_corpus
+    return _build_config_response(orchestrator, settings)
+
+
+@router.post("/corpus/reset", response_model=ConfigResponse)
+async def reset_corpus(
+    request: Request,
+    orchestrator: Annotated[LexForgeOrchestrator, Depends(_get_orchestrator)],
+    settings: Annotated[Settings, Depends(_get_app_settings)],
+) -> ConfigResponse:
+    """Restore the default corpus from CORPUS_DIR."""
+    try:
+        starter = load_corpus(settings, allow_synthetic=False)
+    except (ValueError, EmptyCorpusError) as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    orchestrator.replace_corpus(starter)
+    request.app.state.corpus = starter
+    return _build_config_response(orchestrator, settings)
 
 
 @router.post("/analyze", response_model=AnalysisReport)
 async def analyze_feature(
     payload: AnalysisRequest,
     orchestrator: Annotated[LexForgeOrchestrator, Depends(_get_orchestrator)],
-    corpus: Annotated[KnowledgeCorpus, Depends(_get_corpus)],
     report_store: Annotated[ReportStore, Depends(_get_report_store)],
     settings: Annotated[Settings, Depends(_get_app_settings)],
 ) -> AnalysisReport:
-    """Run multi-agent regulatory analysis synchronously and return a full report."""
-    _validate_request_constraints(payload, corpus, settings)
+    """Run corpus-grounded multi-agent analysis and return formal proofs, specs, and report."""
+    _validate_request_constraints(payload, orchestrator, settings)
     started = time.perf_counter()
     report = await orchestrator.analyze(payload)
     report_store.save(report)
     elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
-    # Never log user input prose by default.
     logger.info(
         "analysis_completed report_id=%s jurisdictions=%s sector=%s cache_hit=%s duration_ms=%.2f",
         report.report_id,
@@ -147,24 +210,28 @@ async def analyze_feature(
 async def stream_analyze_feature(
     payload: AnalysisRequest,
     orchestrator: Annotated[LexForgeOrchestrator, Depends(_get_orchestrator)],
-    corpus: Annotated[KnowledgeCorpus, Depends(_get_corpus)],
     report_store: Annotated[ReportStore, Depends(_get_report_store)],
     settings: Annotated[Settings, Depends(_get_app_settings)],
+    run_id: Annotated[str | None, Query()] = None,
+    checkpoint_delay: Annotated[float, Query(ge=0.0, le=5.0)] = 0.0,
 ) -> StreamingResponse:
-    """Stream agent progress events and final report over Server-Sent Events (SSE)."""
-    _validate_request_constraints(payload, corpus, settings)
+    """Stream SSE progress events, optional mid-run amendment checkpoints, and final report."""
+    _validate_request_constraints(payload, orchestrator, settings)
 
     async def event_generator() -> AsyncIterator[str]:
-        async for event_name, data in orchestrator.stream_analysis(payload):
+        async for event_name, data in orchestrator.stream_analysis(
+            payload,
+            run_id=run_id,
+            checkpoint_delay_seconds=checkpoint_delay,
+        ):
             if event_name == "report":
                 report = AnalysisReport.model_validate(data)
                 report_store.save(report)
                 logger.info(
-                    "stream_analysis_completed report_id=%s jurisdictions=%s sector=%s cache_hit=%s",
+                    "stream_analysis_completed report_id=%s jurisdictions=%s sector=%s",
                     report.report_id,
                     ",".join(report.jurisdictions),
                     report.sector.value,
-                    report.cache_hit,
                 )
             serialized = json.dumps(data, ensure_ascii=True)
             yield f"event: {event_name}\ndata: {serialized}\n\n"
@@ -178,6 +245,48 @@ async def stream_analyze_feature(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/amendments")
+async def inject_amendment(
+    payload: AppliedAmendmentRequest,
+    orchestrator: Annotated[LexForgeOrchestrator, Depends(_get_orchestrator)],
+    report_store: Annotated[ReportStore, Depends(_get_report_store)],
+) -> dict[str, object]:
+    """Inject a SIMULATED AMENDMENT mid-run (if run active) or against a saved report version."""
+    queued_run = orchestrator.enqueue_mid_run_amendment(
+        payload.amendment,
+        run_id=payload.run_id,
+    )
+    if queued_run is not None:
+        return {
+            "status": "queued_mid_run",
+            "run_id": queued_run,
+            "disclaimer": MANDATORY_DISCLAIMER,
+        }
+
+    if not payload.report_id:
+        raise HTTPException(
+            status_code=404,
+            detail="No active streaming run found and no report_id supplied.",
+        )
+
+    existing = report_store.get(payload.report_id)
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Report not found or expired from memory.")
+
+    try:
+        updated, diff = orchestrator.apply_post_run_amendment(existing, payload.amendment)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    report_store.save(updated)
+    return {
+        "status": "applied",
+        "disclaimer": MANDATORY_DISCLAIMER,
+        "diff": diff.model_dump(),
+        "report": updated.model_dump(),
+    }
 
 
 @router.get("/reports/{report_id}/export")

@@ -1,4 +1,4 @@
-"""Agent 3: Jurisdiction Analyst — evaluates provisions scoped to one jurisdiction."""
+"""Agent 3: Jurisdiction Analyst — evaluates retrieved corpus sections scoped to one jurisdiction."""
 
 from __future__ import annotations
 
@@ -7,17 +7,27 @@ import json
 from pydantic import BaseModel, Field
 
 from app.agents.base import AgentContext
-from app.knowledge.retrieval import RetrievedProvision
-from app.knowledge.rules_engine import derive_query_tags
+from app.knowledge.citation_verifier import (
+    CitationVerifier,
+    extract_verbatim_span,
+    find_keyword_span,
+)
+from app.knowledge.conflict_prover import derive_query_tags
+from app.knowledge.retrieval import RetrievedSection
 from app.llm.base import ANTI_INJECTION_DIRECTIVE, LLMError
-from app.models.analysis import FeatureProfile, ObligationMatrixEntry, ObligationStatus
+from app.models.analysis import (
+    AgentClaimDraft,
+    CitationAuditEntry,
+    FeatureProfile,
+    ObligationMatrixEntry,
+    ObligationStatus,
+)
 from app.models.jurisdiction import JurisdictionConfig, Sector
-from app.models.regulation import RegulationProvision
 
 ROLE_PROMPT = (
-    "You are a LexForge Jurisdiction Analyst agent scoped strictly to one jurisdiction. "
-    "Map the structured FeatureProfile against retrieved statutory provisions for your "
-    "assigned jurisdiction and classify each obligation status conservatively.\n\n"
+    "You are a LexForge Jurisdiction Analyst scoped strictly to one jurisdiction. "
+    "Return ONLY AgentClaimDraft items referencing section_id and char_start/char_end spans "
+    "present in context_data. Never write legal quotes from memory.\n\n"
     f"{ANTI_INJECTION_DIRECTIVE}"
 )
 
@@ -30,104 +40,61 @@ class JurisdictionAnalystInput(BaseModel):
     sector: Sector
 
 
+class JurisdictionLLMOutput(BaseModel):
+    """Schema for LLM span-only references (verified deterministically in code)."""
+
+    claims: list[AgentClaimDraft] = Field(default_factory=list)
+    notes: str = ""
+
+
 class JurisdictionAnalysisOutput(BaseModel):
     """Structured compliance output for one jurisdiction."""
 
     jurisdiction: str
     matrix_entries: list[ObligationMatrixEntry] = Field(default_factory=list)
-    retrieved_provision_ids: list[str] = Field(default_factory=list)
+    retrieved_sections: list[RetrievedSection] = Field(default_factory=list)
+    audit_entries: list[CitationAuditEntry] = Field(default_factory=list)
+    empty_notice: str | None = None
     notes: str
 
 
-def _classify_obligation(
-    prov: RegulationProvision,
+def _classify_from_tags(
+    tags: list[str],
     profile: FeatureProfile,
-    sector: Sector,
 ) -> tuple[ObligationStatus, str]:
-    tags = set(prov.topic_tags)
-    if "prohibited_ai" in tags and "emotion_recognition" in profile.ai_capabilities:
-        if sector == Sector.EDTECH or "workplace_staff" in profile.user_groups:
-            return (
-                ObligationStatus.PROHIBITED_OR_HIGH_RISK,
-                "Emotion inference in workplace/education triggers EU AI Act Art. 5(1)(f) prohibition.",
-            )
+    tag_set = set(tags)
+    if "ai_emotion_restriction" in tag_set and profile.ai_use:
+        return (
+            ObligationStatus.PROHIBITED_OR_HIGH_RISK,
+            "Retrieved AI/biometric restriction applies to automated or emotion-inference features.",
+        )
+    if "localization" in tag_set and profile.cross_border_transfers:
         return (
             ObligationStatus.RESTRICTED,
-            "Customer emotion recognition faces strict scope boundary checks against workplace agent monitoring.",
+            "In-region storage mandate applies to data processed across borders.",
         )
-
     if (
-        "age_of_consent" in tags
+        "children_consent" in tag_set
         and profile.minimum_user_age is not None
         and profile.minimum_user_age < 18
     ):
-        if prov.jurisdiction == "IN":
-            return (
-                ObligationStatus.PROHIBITED_OR_HIGH_RISK,
-                f"Feature allows {profile.minimum_user_age}+ users; India DPDP s.9 bans tracking/monitoring of <18.",
-            )
-        if prov.jurisdiction == "CN" and profile.minimum_user_age < 14:
-            return (
-                ObligationStatus.RESTRICTED,
-                f"Age {profile.minimum_user_age}+ requires guardian consent & specialized rules (<14).",
-            )
-        if prov.jurisdiction == "EU" and profile.minimum_user_age < 16:
-            return (
-                ObligationStatus.RESTRICTED,
-                f"Age {profile.minimum_user_age}+ falls below GDPR Art. 8 default 16 threshold in many EU states.",
-            )
-        if prov.jurisdiction == "US" and profile.minimum_user_age < 16 and "vendor_sharing" in tags:
-            return (
-                ObligationStatus.RESTRICTED,
-                "CCPA § 1798.120(c) requires affirmative opt-in to sell/share data of consumers aged 13-15.",
-            )
-        return (
-            ObligationStatus.CONDITIONAL,
-            f"Age {profile.minimum_user_age}+ triggers parental/teen consent verification rules.",
-        )
-
-    if "cross_border_transfer" in tags and profile.cross_border_transfers:
-        if prov.jurisdiction in {"CN", "IN"} and prov.obligation_severity == "critical":
-            return (
-                ObligationStatus.RESTRICTED,
-                "Cross-border transfers trigger local storage / security assessment gates.",
-            )
-        return (
-            ObligationStatus.CONDITIONAL,
-            "Cross-border transfers require SCCs/IDTA/DPF adequacy and Transfer Impact Assessment.",
-        )
-
-    if "erasure" in tags and (profile.retention_period_days or 0) >= 365:
         return (
             ObligationStatus.RESTRICTED,
-            f"Retention ({profile.retention_label}) must support deletion requests unless exempt by statute.",
+            f"Retrieved minor-consent obligation triggered by minimum age {profile.minimum_user_age}+.",
         )
-
-    if "breach_notification" in tags:
+    if "erasure" in tag_set or "retention" in tag_set:
+        return (
+            ObligationStatus.RESTRICTED,
+            f"Retention ({profile.retention_label}) intersects statutory retention/erasure duties.",
+        )
+    if "breach_notification" in tag_set:
         return (
             ObligationStatus.COMPLIANT_WITH_CONTROLS,
-            "Requires incident alerting SLA aligned with regional statutory reporting window.",
+            "Requires incident-response workflow complying with statutory notification window.",
         )
-
-    if "biometric" in tags and "voice_audio_biometrics" in profile.data_categories:
-        return (
-            ObligationStatus.RESTRICTED,
-            "Voiceprint/biometric or special-category inference requires explicit consent.",
-        )
-
-    if (
-        ("aml" in tags or "payment_data" in tags)
-        and sector != Sector.FINTECH
-        and "financial_identity_payment_data" not in profile.data_categories
-    ):
-        return (
-            ObligationStatus.NOT_TRIGGERED,
-            "AML and payment localization duties apply only to obliged financial/payment records.",
-        )
-
     return (
         ObligationStatus.CONDITIONAL,
-        "Triggered based on feature data flows and regional compliance controls.",
+        "Triggered based on feature data flows and retrieved corpus provisions.",
     )
 
 
@@ -143,9 +110,9 @@ class JurisdictionAnalystAgent:
         profile: FeatureProfile,
         sector: Sector,
         ctx: AgentContext,
-        top_k: int = 6,
-    ) -> list[RetrievedProvision]:
-        """Scoped tool: query corpus strictly within the assigned jurisdiction."""
+        top_k: int = 12,
+    ) -> list[RetrievedSection]:
+        """Scoped tool: query corpus strictly within assigned jurisdiction and log returned IDs."""
         tags = derive_query_tags(profile, sector)
         query_text = " ".join(
             [
@@ -161,8 +128,8 @@ class JurisdictionAnalystAgent:
             query_text,
             jurisdiction=jurisdiction_code,
             tags=tags,
-            sector=sector.value,
             top_k=top_k,
+            retrieval_log=ctx.retrieval_log,
         )
 
     async def run(
@@ -170,59 +137,87 @@ class JurisdictionAnalystAgent:
         payload: JurisdictionAnalystInput,
         ctx: AgentContext,
     ) -> JurisdictionAnalysisOutput:
-        """Analyze obligations for one jurisdiction using scoped retrieval + LLM/fallback."""
+        """Analyze obligations for one jurisdiction using only retrieved corpus sections."""
         j_cfg = payload.jurisdiction
         retrieved = self.scoped_retrieve(j_cfg.code, payload.feature_profile, payload.sector, ctx)
 
-        deterministic_entries: list[ObligationMatrixEntry] = []
+        if not retrieved:
+            return JurisdictionAnalysisOutput(
+                jurisdiction=j_cfg.code,
+                matrix_entries=[],
+                retrieved_sections=[],
+                empty_notice="no provision found in the provided corpus",
+                notes="no provision found in the provided corpus",
+            )
+
+        entries: list[ObligationMatrixEntry] = []
         for item in retrieved:
-            prov = item.provision
-            status, rationale = _classify_obligation(prov, payload.feature_profile, payload.sector)
-            if status == ObligationStatus.NOT_TRIGGERED:
-                continue
-            deterministic_entries.append(
+            sec = item.section
+            tags = item.all_tags or ["consent_disclosure"]
+            primary_tag = tags[0]
+            meta = ctx.taxonomy.obligations.get(primary_tag)
+            keywords = list(meta["keywords"]) if meta is not None else []
+            topic_label = (
+                meta["label"] if meta is not None else primary_tag.replace("_", " ").title()
+            )
+            span_start, span_end = find_keyword_span(sec, keywords)
+            citation = extract_verbatim_span(sec, span_start, span_end)
+            status, rationale = _classify_from_tags(tags, payload.feature_profile)
+
+            entries.append(
                 ObligationMatrixEntry(
                     jurisdiction=j_cfg.code,
                     jurisdiction_name=j_cfg.name,
-                    provision_id=prov.id,
-                    instrument=prov.instrument,
-                    article_section=prov.article_section,
-                    topic=prov.topic_tags[0].replace("_", " ").title(),
-                    obligation_summary=prov.paraphrased_obligation,
+                    section_id=sec.section_id,
+                    instrument=sec.instrument,
+                    section_number=sec.section_number,
+                    topic=topic_label,
                     status=status,
                     applicability_rationale=rationale,
-                    source_url=prov.source_url,
-                    verified=prov.verified,
-                    needs_human_legal_review=not prov.verified,
+                    citation=citation,
                 )
             )
 
-        deterministic_output = JurisdictionAnalysisOutput(
+        audit_entries: list[CitationAuditEntry] = []
+        if ctx.provider.mode != "mock":
+            try:
+                context_data = json.dumps(
+                    {
+                        "jurisdiction": j_cfg.model_dump(),
+                        "retrieved_sections": [
+                            {
+                                "section_id": r.section.section_id,
+                                "instrument": r.section.instrument,
+                                "section_number": r.section.section_number,
+                                "text_length": len(r.section.verbatim_text),
+                                "verbatim_text": r.section.verbatim_text,
+                            }
+                            for r in retrieved
+                        ],
+                    },
+                    ensure_ascii=True,
+                )
+                llm_out = await ctx.provider.generate_structured(
+                    system_prompt=self.role_prompt,
+                    untrusted_data="<UNTRUSTED_FEATURE_DESCRIPTION>\nStructured profile only\n</UNTRUSTED_FEATURE_DESCRIPTION>",
+                    context_data=context_data,
+                    response_model=JurisdictionLLMOutput,
+                    budget=ctx.budget,
+                    timeout_seconds=ctx.timeout_seconds,
+                )
+                verifier = CitationVerifier()
+                _, audit_entries = verifier.verify_agent_claims(
+                    llm_out.claims,
+                    ctx.corpus,
+                    ctx.retrieved_section_ids(),
+                )
+            except LLMError:
+                pass
+
+        return JurisdictionAnalysisOutput(
             jurisdiction=j_cfg.code,
-            matrix_entries=deterministic_entries,
-            retrieved_provision_ids=[item.provision.id for item in retrieved],
-            notes=f"Evaluated {len(deterministic_entries)} applicable provisions for {j_cfg.name}.",
+            matrix_entries=entries,
+            retrieved_sections=retrieved,
+            audit_entries=audit_entries,
+            notes=f"Mapped {len(entries)} corpus-verified obligation(s) in {j_cfg.code}.",
         )
-
-        if ctx.provider.mode == "mock":
-            return deterministic_output
-
-        try:
-            context_data = json.dumps(
-                {
-                    "jurisdiction": j_cfg.model_dump(),
-                    "feature_profile": payload.feature_profile.model_dump(),
-                    "deterministic_fallback": deterministic_output.model_dump(),
-                },
-                ensure_ascii=True,
-            )
-            return await ctx.provider.generate_structured(
-                system_prompt=self.role_prompt,
-                untrusted_data="<UNTRUSTED_FEATURE_DESCRIPTION>\nStructured profile only\n</UNTRUSTED_FEATURE_DESCRIPTION>",
-                context_data=context_data,
-                response_model=JurisdictionAnalysisOutput,
-                budget=ctx.budget,
-                timeout_seconds=ctx.timeout_seconds,
-            )
-        except LLMError:
-            return deterministic_output

@@ -1,4 +1,4 @@
-"""Agent 2: Feature Profiler — transforms untrusted prose into a structured FeatureProfile."""
+"""Agent 2: Feature Profiler — transforms untrusted prose into technical FeatureProfile facts."""
 
 from __future__ import annotations
 
@@ -7,15 +7,15 @@ import json
 from pydantic import BaseModel
 
 from app.agents.base import AgentContext
-from app.knowledge.rules_engine import extract_feature_profile_deterministic
+from app.knowledge.conflict_prover import extract_feature_profile_deterministic
 from app.llm.base import ANTI_INJECTION_DIRECTIVE, LLMError, wrap_untrusted_feature
 from app.models.analysis import FeatureProfile
 from app.models.jurisdiction import Sector
 
 ROLE_PROMPT = (
     "You are the LexForge Feature Profiler agent. Extract technical data categories, "
-    "data flows, user age minimums, cross-border transfer destinations, AI/emotion capabilities, "
-    "retention durations, and security signals from the product feature description.\n\n"
+    "data flows, minimum user age, cross-border transfer destinations, AI capabilities, "
+    "and retention durations from the product feature description. Do NOT assert legal rules.\n\n"
     f"{ANTI_INJECTION_DIRECTIVE}"
 )
 

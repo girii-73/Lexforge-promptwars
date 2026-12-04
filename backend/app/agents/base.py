@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from app.knowledge.loader import KnowledgeCorpus
-from app.knowledge.retrieval import BM25Retriever
+from app.knowledge.conflict_prover import OntologyRule
+from app.knowledge.corpus_adapter import KnowledgeCorpus
+from app.knowledge.retrieval import BM25Retriever, TaxonomyDefinition
 from app.llm.base import LLMProvider, TokenBudgetTracker
-from app.models.analysis import AgentTraceEvent
+from app.models.analysis import AgentTraceEvent, RetrievalLogEntry
 
 TraceSink = Callable[[AgentTraceEvent], Awaitable[None]]
 
@@ -25,10 +26,17 @@ class AgentContext:
 
     corpus: KnowledgeCorpus
     retriever: BM25Retriever
+    taxonomy: TaxonomyDefinition
+    ontology: list[OntologyRule]
     provider: LLMProvider
     budget: TokenBudgetTracker
     timeout_seconds: float
+    retrieval_log: list[RetrievalLogEntry] = field(default_factory=list)
     trace_sink: TraceSink | None = None
+
+    def retrieved_section_ids(self) -> set[str]:
+        """Return the set of all section IDs returned during the current run."""
+        return {sid for entry in self.retrieval_log for sid in entry.section_ids_returned}
 
     async def emit_trace(
         self,

@@ -8,9 +8,12 @@ import httpx
 import pytest
 from app.agents.base import AgentContext
 from app.agents.report_composer import ReportComposerAgent, ReportComposerInput
-from app.knowledge.loader import load_corpus
-from app.knowledge.retrieval import BM25Retriever
-from app.knowledge.rules_engine import extract_feature_profile_deterministic
+from app.config import MANDATORY_DISCLAIMER, get_settings
+from app.knowledge.conflict_prover import (
+    extract_feature_profile_deterministic,
+    load_ontology,
+)
+from app.knowledge.retrieval import BM25Retriever, load_taxonomy
 from app.llm.base import (
     LLMBudgetExceededError,
     LLMTimeoutError,
@@ -21,9 +24,10 @@ from app.llm.base import (
 from app.llm.cache import AnalysisLRUCache, compute_cache_key
 from app.llm.gemini_provider import GeminiProvider
 from app.llm.mock_provider import MockProvider
-from app.models.analysis import FeatureProfile
+from app.models.analysis import CompliantArchitectureSpec, FeatureProfile
 from app.models.jurisdiction import Sector
 from pydantic import BaseModel
+from tests.conftest import build_synthetic_test_corpus
 
 
 class _DummyOutput(BaseModel):
@@ -94,10 +98,7 @@ async def test_gemini_provider_rejects_invalid_json_schema() -> None:
             json={"candidates": [{"content": {"parts": [{"text": '{"wrong_field": 1}'}]}}]},
         )
 
-    provider = GeminiProvider(
-        api_key="test-key",
-        transport=httpx.MockTransport(handler),
-    )
+    provider = GeminiProvider(api_key="test-key", transport=httpx.MockTransport(handler))
     with pytest.raises(LLMValidationError):
         await provider.generate_structured(
             system_prompt="Analyze.",
@@ -132,11 +133,16 @@ async def test_gemini_provider_handles_timeout() -> None:
 
 @pytest.mark.asyncio
 async def test_lru_cache_normalizes_key_and_evicts_oldest() -> None:
-    corpus = load_corpus()
+    corpus = build_synthetic_test_corpus()
+    cfg = get_settings()
+    tax = load_taxonomy(cfg.taxonomy_path)
+    ont = load_ontology(cfg.ontology_path)
     composer = ReportComposerAgent()
     ctx = AgentContext(
         corpus=corpus,
-        retriever=BM25Retriever(corpus.list_provisions()),
+        retriever=BM25Retriever(corpus.list_sections(), tax),
+        taxonomy=tax,
+        ontology=ont,
         provider=MockProvider(),
         budget=TokenBudgetTracker(5000),
         timeout_seconds=5.0,
@@ -144,22 +150,23 @@ async def test_lru_cache_normalizes_key_and_evicts_oldest() -> None:
     profile = extract_feature_profile_deterministic("Voice chat feature for 13+ users.", Sector.AI)
     report = await composer.run(
         ReportComposerInput(
+            run_id="RUN-1",
             provider_used="mock",
             feature_profile=profile,
-            jurisdictions=["EU", "US"],
+            jurisdictions=["ALPHA", "BETA"],
             sector=Sector.AI,
-            matrix=[],
-            conflicts=[],
-            resolutions=[],
-            agent_trace=[],
-            unverified_count=0,
-            human_review_required=False,
+            architecture_spec=CompliantArchitectureSpec(
+                version=1,
+                residency_zones=["ALPHA", "BETA"],
+                mermaid_diagram="flowchart LR\n  A-->B",
+            ),
         ),
         ctx,
     )
+    assert report.disclaimer == MANDATORY_DISCLAIMER
 
-    k1 = compute_cache_key("Voice  chat  feature", ["US", "EU"], Sector.AI, "mock")
-    k2 = compute_cache_key("Voice chat feature", ["EU", "US"], Sector.AI, "mock")
+    k1 = compute_cache_key("Voice  chat  feature", ["BETA", "ALPHA"], Sector.AI, "mock", "fp1")
+    k2 = compute_cache_key("Voice chat feature", ["ALPHA", "BETA"], Sector.AI, "mock", "fp1")
     assert k1 == k2
 
     cache = AnalysisLRUCache(max_size=1)
@@ -178,7 +185,7 @@ async def test_mock_provider_generates_feature_profile() -> None:
     provider = MockProvider()
     profile = await provider.generate_structured(
         system_prompt="Extract profile",
-        untrusted_data=wrap_untrusted_feature("Voice bot storing transcripts for 2 years in EU."),
+        untrusted_data=wrap_untrusted_feature("Voice bot storing transcripts for 2 years."),
         context_data=json.dumps({"sector": "ai"}),
         response_model=FeatureProfile,
         budget=TokenBudgetTracker(5000),

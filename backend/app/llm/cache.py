@@ -1,4 +1,4 @@
-"""In-memory thread/async-safe LRU cache keyed by normalized analysis inputs."""
+"""In-memory thread/async-safe LRU cache keyed by normalized inputs + corpus fingerprint."""
 
 from __future__ import annotations
 
@@ -16,14 +16,16 @@ def compute_cache_key(
     jurisdictions: list[str],
     sector: Sector,
     provider_mode: str,
+    corpus_fingerprint: str = "default",
 ) -> str:
-    """Compute a deterministic SHA-256 cache key for normalized inputs."""
+    """Compute a deterministic SHA-256 cache key scoped to inputs and active corpus."""
     normalized_feature = " ".join(feature_description.split())
     payload = {
         "feature": normalized_feature,
         "jurisdictions": sorted({j.strip().upper() for j in jurisdictions}),
         "sector": sector.value,
         "provider_mode": provider_mode,
+        "corpus_fingerprint": corpus_fingerprint,
     }
     encoded = json.dumps(payload, sort_keys=True, ensure_ascii=True).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()

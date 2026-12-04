@@ -16,7 +16,7 @@ from app.api.middleware import (
 )
 from app.api.routes import ReportStore, router
 from app.config import Settings, get_settings
-from app.knowledge.loader import load_corpus
+from app.knowledge.corpus_adapter import KnowledgeCorpus, load_corpus
 from app.llm.base import LLMProvider
 from app.llm.cache import AnalysisLRUCache
 from app.llm.gemini_provider import GeminiProvider
@@ -36,10 +36,12 @@ def create_app(
     settings: Settings | None = None,
     *,
     provider_override: LLMProvider | None = None,
+    corpus_override: KnowledgeCorpus | None = None,
+    allow_synthetic: bool = False,
 ) -> FastAPI:
     """Construct and wire a configured FastAPI application instance."""
     cfg = settings or get_settings()
-    corpus = load_corpus(cfg)
+    corpus = corpus_override or load_corpus(cfg, allow_synthetic=allow_synthetic)
     provider = provider_override or _build_provider(cfg)
     cache = AnalysisLRUCache(max_size=cfg.cache_max_size)
     orchestrator = LexForgeOrchestrator(
@@ -69,7 +71,6 @@ def create_app(
         lifespan=lifespan,
     )
 
-    # Set state eagerly as well so TestClient without lifespan still has access if needed.
     application.state.settings = cfg
     application.state.corpus = corpus
     application.state.provider = provider

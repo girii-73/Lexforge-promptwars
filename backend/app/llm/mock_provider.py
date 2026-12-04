@@ -1,4 +1,4 @@
-"""Deterministic zero-network MockProvider driven by rules and context data."""
+"""Deterministic zero-network MockProvider driven by corpus facts and rules."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel
 
-from app.knowledge.rules_engine import extract_feature_profile_deterministic
+from app.knowledge.conflict_prover import extract_feature_profile_deterministic
 from app.llm.base import LLMProvider, LLMValidationError, TokenBudgetTracker
 from app.models.analysis import FeatureProfile
 from app.models.jurisdiction import Sector

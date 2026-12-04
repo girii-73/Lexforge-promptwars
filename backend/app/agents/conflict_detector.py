@@ -1,22 +1,21 @@
-"""Agent 5: Conflict Detector — pairwise cross-jurisdictional conflict & gap detector."""
+"""Agent 5: Conflict Detector — normalizes clauses and builds formal conflict matrix + proofs."""
 
 from __future__ import annotations
-
-import json
 
 from pydantic import BaseModel, Field
 
 from app.agents.base import AgentContext
-from app.knowledge.rules_engine import evaluate_conflict_rules
-from app.llm.base import ANTI_INJECTION_DIRECTIVE, LLMError
-from app.models.analysis import ConflictItem, FeatureProfile, ObligationMatrixEntry
+from app.knowledge.conflict_prover import (
+    normalize_sections_to_clauses,
+    prove_conflicts_from_clauses,
+)
+from app.models.analysis import ClauseMatrixCell, ConflictItem, FeatureProfile
 from app.models.jurisdiction import Sector
+from app.models.regulation import CorpusSection, NormalizedClause
 
 ROLE_PROMPT = (
-    "You are the LexForge Conflict Detector agent. Perform pairwise cross-jurisdictional "
-    "regulatory conflict analysis, classifying conflicts into direct_contradiction, "
-    "stricter_overlap, or ambiguity_gap grounded strictly in corpus provision IDs.\n\n"
-    f"{ANTI_INJECTION_DIRECTIVE}"
+    "Normalize retrieved corpus clauses into deontic actions/modalities/time bounds and "
+    "construct formal pairwise conflict proofs strictly from exclusive ontology pairs."
 )
 
 
@@ -26,17 +25,19 @@ class ConflictDetectorInput(BaseModel):
     feature_profile: FeatureProfile
     jurisdictions: list[str]
     sector: Sector
-    matrix_entries: list[ObligationMatrixEntry] = Field(default_factory=list)
+    retrieved_sections: list[CorpusSection] = Field(default_factory=list)
 
 
 class ConflictDetectorOutput(BaseModel):
-    """Output schema for detected cross-jurisdictional conflicts."""
+    """Normalized clauses, clause x clause matrix, and proved conflicts."""
 
+    normalized_clauses: list[NormalizedClause] = Field(default_factory=list)
+    clause_matrix: list[ClauseMatrixCell] = Field(default_factory=list)
     conflicts: list[ConflictItem] = Field(default_factory=list)
 
 
 class ConflictDetectorAgent:
-    """Combines deterministic conflict rules with optional LLM refinement."""
+    """Deterministic formal conflict matrix and proof generator over retrieved corpus sections."""
 
     name = "ConflictDetector"
     role_prompt = ROLE_PROMPT
@@ -46,42 +47,22 @@ class ConflictDetectorAgent:
         payload: ConflictDetectorInput,
         ctx: AgentContext,
     ) -> ConflictDetectorOutput:
-        """Detect pairwise cross-jurisdictional conflicts grounded in the corpus."""
-        deterministic_conflicts = evaluate_conflict_rules(
+        """Normalize retrieved sections and derive formal conflict matrix + proofs."""
+        clauses = normalize_sections_to_clauses(
+            payload.retrieved_sections,
+            ctx.taxonomy,
             payload.feature_profile,
-            payload.jurisdictions,
             payload.sector,
-            ctx.corpus,
         )
-        deterministic = ConflictDetectorOutput(conflicts=deterministic_conflicts)
-
-        if ctx.provider.mode == "mock":
-            return deterministic
-
-        try:
-            context_data = json.dumps(
-                {
-                    "jurisdictions": payload.jurisdictions,
-                    "sector": payload.sector.value,
-                    "feature_profile": payload.feature_profile.model_dump(),
-                    "deterministic_fallback": deterministic.model_dump(),
-                },
-                ensure_ascii=True,
-            )
-            refined = await ctx.provider.generate_structured(
-                system_prompt=self.role_prompt,
-                untrusted_data="<UNTRUSTED_FEATURE_DESCRIPTION>\nStructured conflict rules context\n</UNTRUSTED_FEATURE_DESCRIPTION>",
-                context_data=context_data,
-                response_model=ConflictDetectorOutput,
-                budget=ctx.budget,
-                timeout_seconds=ctx.timeout_seconds,
-            )
-            # Always preserve deterministic rule coverage if LLM omits critical rules.
-            existing_ids = {c.id for c in refined.conflicts}
-            merged = list(refined.conflicts)
-            for rule_conflict in deterministic_conflicts:
-                if rule_conflict.id not in existing_ids:
-                    merged.append(rule_conflict)
-            return ConflictDetectorOutput(conflicts=merged)
-        except LLMError:
-            return deterministic
+        clause_matrix, conflicts = prove_conflicts_from_clauses(
+            clauses=clauses,
+            ontology=ctx.ontology,
+            profile=payload.feature_profile,
+            sector=payload.sector,
+            corpus=ctx.corpus,
+        )
+        return ConflictDetectorOutput(
+            normalized_clauses=clauses,
+            clause_matrix=clause_matrix,
+            conflicts=conflicts,
+        )
