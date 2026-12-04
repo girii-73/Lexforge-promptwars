@@ -1,0 +1,72 @@
+[
+  {
+    "id": "CN-PIPL-ART31",
+    "jurisdiction": "CN",
+    "instrument": "Personal Information Protection Law of the PRC (PIPL)",
+    "article_section": "Article 31 (and Article 28)",
+    "topic_tags": ["children", "age_of_consent", "parental_consent", "minors", "sensitive_data"],
+    "paraphrased_obligation": "Personal information of minors under the age of 14 is classified as sensitive personal information; handlers must obtain consent from the minor's parent or guardian and establish specialized processing rules.",
+    "applicability_conditions": ["minimum_age_below_14", "sensitive_personal_information"],
+    "source_url": "https://digichina.stanford.edu/work/translation-personal-information-protection-law-of-the-peoples-republic-of-china-effective-nov-1-2021/",
+    "last_verified": "2026-12-04",
+    "verified": true,
+    "sector_overlays": ["edtech", "ai", "general"],
+    "obligation_severity": "high"
+  },
+  {
+    "id": "CN-PIPL-ART38-40",
+    "jurisdiction": "CN",
+    "instrument": "Personal Information Protection Law of the PRC (PIPL)",
+    "article_section": "Articles 38, 39 & 40",
+    "topic_tags": ["cross_border_transfer", "localization", "us_transfer", "vendor_sharing", "security_assessment"],
+    "paraphrased_obligation": "Critical information infrastructure operators and handlers meeting CAC volume thresholds must store personal information locally in China and pass a CAC security assessment before overseas transfer; other handlers must satisfy a CAC standard contract or certification plus separate individual consent.",
+    "applicability_conditions": ["cross_border_transfers", "us_vendor_sharing"],
+    "source_url": "https://digichina.stanford.edu/work/translation-personal-information-protection-law-of-the-peoples-republic-of-china-effective-nov-1-2021/",
+    "last_verified": "2026-12-04",
+    "verified": true,
+    "sector_overlays": ["ai", "fintech", "health", "edtech", "telecom", "general"],
+    "obligation_severity": "critical"
+  },
+  {
+    "id": "CN-PIPL-ART47",
+    "jurisdiction": "CN",
+    "instrument": "Personal Information Protection Law of the PRC (PIPL)",
+    "article_section": "Article 47",
+    "topic_tags": ["erasure", "deletion", "retention", "data_subject_rights", "transcripts"],
+    "paraphrased_obligation": "Personal information handlers must proactively delete personal information when processing purposes are achieved, retention periods expire, or consent is withdrawn, unless laws or administrative regulations specify a longer retention period.",
+    "applicability_conditions": ["personal_data_retention", "long_retention_window"],
+    "source_url": "https://digichina.stanford.edu/work/translation-personal-information-protection-law-of-the-peoples-republic-of-china-effective-nov-1-2021/",
+    "last_verified": "2026-12-04",
+    "verified": true,
+    "sector_overlays": ["fintech", "ai", "general"],
+    "obligation_severity": "high"
+  },
+  {
+    "id": "CN-PIPL-ART57",
+    "jurisdiction": "CN",
+    "instrument": "Personal Information Protection Law of the PRC (PIPL)",
+    "article_section": "Article 57",
+    "topic_tags": ["breach_notification", "incident_response", "security"],
+    "paraphrased_obligation": "Where personal information leakage, tampering, or loss occurs or may occur, the handler must immediately take remedial measures and notify the personal information protection authorities and affected individuals.",
+    "applicability_conditions": ["personal_data_storage", "incident_response_required"],
+    "source_url": "https://digichina.stanford.edu/work/translation-personal-information-protection-law-of-the-peoples-republic-of-china-effective-nov-1-2021/",
+    "last_verified": "2026-12-04",
+    "verified": true,
+    "sector_overlays": ["fintech", "health", "telecom", "ai", "general"],
+    "obligation_severity": "high"
+  },
+  {
+    "id": "CN-CAC-GENAI-2023",
+    "jurisdiction": "CN",
+    "instrument": "Interim Measures for the Management of Generative AI Services (CAC 2023)",
+    "article_section": "Articles 4, 9 & 17",
+    "topic_tags": ["ai", "emotion_recognition", "voice_assistant", "transparency", "localization"],
+    "paraphrased_obligation": "Public-facing generative AI services operating in mainland China must perform algorithm/service filing, label AI-generated content, and satisfy security assessment obligations.",
+    "applicability_conditions": ["interactive_ai_assistant", "public_facing_ai"],
+    "source_url": "https://www.cac.gov.cn/",
+    "last_verified": "2026-12-04",
+    "verified": false,
+    "sector_overlays": ["ai", "telecom"],
+    "obligation_severity": "high"
+  }
+]

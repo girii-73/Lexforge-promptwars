@@ -1,0 +1,72 @@
+[
+  {
+    "id": "IN-DPDP-SEC9",
+    "jurisdiction": "IN",
+    "instrument": "Digital Personal Data Protection Act, 2023 (Act No. 22 of 2023)",
+    "article_section": "Section 9",
+    "topic_tags": ["children", "age_of_consent", "parental_consent", "minors", "emotion_detection", "analytics", "edtech"],
+    "paraphrased_obligation": "Defines a child as any individual under 18 years of age; Data Fiduciaries must obtain verifiable parental consent before processing personal data of a child and shall not undertake tracking, behavioural monitoring, or targeted advertising directed at children.",
+    "applicability_conditions": ["users_under_18", "behavioral_monitoring_or_analytics"],
+    "source_url": "https://www.meity.gov.in/writereaddata/files/Digital%20Personal%20Data%20Protection%20Act%202023.pdf",
+    "last_verified": "2026-12-04",
+    "verified": false,
+    "sector_overlays": ["ai", "edtech", "fintech", "general"],
+    "obligation_severity": "critical"
+  },
+  {
+    "id": "IN-DPDP-SEC12",
+    "jurisdiction": "IN",
+    "instrument": "Digital Personal Data Protection Act, 2023 (Act No. 22 of 2023)",
+    "article_section": "Section 12(3)",
+    "topic_tags": ["erasure", "deletion", "retention", "data_subject_rights", "transcripts"],
+    "paraphrased_obligation": "A Data Fiduciary shall, upon request for erasure by a Data Principal, erase the personal data unless retention is necessary for the specified purpose or for compliance with any law for the time being in force.",
+    "applicability_conditions": ["personal_data_retention", "user_erasure_requests"],
+    "source_url": "https://www.meity.gov.in/writereaddata/files/Digital%20Personal%20Data%20Protection%20Act%202023.pdf",
+    "last_verified": "2026-12-04",
+    "verified": false,
+    "sector_overlays": ["fintech", "ai", "general"],
+    "obligation_severity": "high"
+  },
+  {
+    "id": "IN-DPDP-SEC16",
+    "jurisdiction": "IN",
+    "instrument": "Digital Personal Data Protection Act, 2023 (Act No. 22 of 2023)",
+    "article_section": "Section 16",
+    "topic_tags": ["cross_border_transfer", "vendor_sharing", "us_transfer", "localization"],
+    "paraphrased_obligation": "Permits cross-border transfers of personal data except to countries restricted by Central Government notification, while preserving stricter sectoral localization mandates (such as RBI or CERT-In rules).",
+    "applicability_conditions": ["cross_border_transfers", "vendor_sharing"],
+    "source_url": "https://www.meity.gov.in/writereaddata/files/Digital%20Personal%20Data%20Protection%20Act%202023.pdf",
+    "last_verified": "2026-12-04",
+    "verified": false,
+    "sector_overlays": ["ai", "general", "fintech"],
+    "obligation_severity": "medium"
+  },
+  {
+    "id": "IN-CERTIN-2022",
+    "jurisdiction": "IN",
+    "instrument": "CERT-In Cyber Security Directions (No. 20(3)/2022-CERT-In)",
+    "article_section": "Directions (i) & (iv) (6-Hour Reporting & 180-Day Logs)",
+    "topic_tags": ["breach_notification", "incident_response", "security", "6_hours", "localization", "retention"],
+    "paraphrased_obligation": "Service providers, intermediaries, data centres, and corporate bodies must report specified cyber security incidents to CERT-In within 6 hours of noticing such incidents and maintain ICT system logs for a rolling 180-day period within Indian jurisdiction.",
+    "applicability_conditions": ["incident_response_required", "ict_logging"],
+    "source_url": "https://www.cert-in.org.in/PDF/CERT-In_Directions_70B_28.04.2022.pdf",
+    "last_verified": "2026-12-04",
+    "verified": false,
+    "sector_overlays": ["fintech", "telecom", "ai", "health", "general"],
+    "obligation_severity": "critical"
+  },
+  {
+    "id": "IN-RBI-2018-LOC",
+    "jurisdiction": "IN",
+    "instrument": "RBI Circular on Storage of Payment System Data (DPSS.CO.OD.No.2785/06.08.005/2017-2018)",
+    "article_section": "Paragraph 2",
+    "topic_tags": ["fintech", "localization", "cross_border_transfer", "payment_data", "retention"],
+    "paraphrased_obligation": "All authorized payment system providers must ensure the entire data relating to payment systems operated by them is stored exclusively in systems located in India; foreign-leg data processed offshore must be purged from foreign servers and repatriated.",
+    "applicability_conditions": ["fintech_payment_data", "cross_border_transfers"],
+    "source_url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11244",
+    "last_verified": "2026-12-04",
+    "verified": true,
+    "sector_overlays": ["fintech"],
+    "obligation_severity": "critical"
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "preset-voice-support-ai",
+    "title": "Demo: AI Voice Support & Emotion Assistant (13+)",
+    "description": "Global voice support with emotion inference, 5-year transcript retention, US vendor sharing, and 13+ users across EU, US/CA, India, UK, and China.",
+    "feature_description": "AI-powered customer support assistant that records voice calls, detects customer emotion, stores transcripts for 5 years, shares data with a US analytics vendor, and is available to users aged 13+ in the EU, California, India, UK, and China.",
+    "jurisdictions": ["EU", "US", "IN", "UK", "CN"],
+    "sector": "ai"
+  },
+  {
+    "id": "preset-fintech-kyc-wallet",
+    "title": "FinTech: Cross-Border KYC Wallet & AML Audit Logs",
+    "description": "Payments wallet balancing 5-year AML retention vs deletion rights, RBI payment localization, EU Chapter V, and 6h vs 72h incident reporting.",
+    "feature_description": "Cross-border digital payments and KYC onboarding wallet for users aged 16+ that collects identity documents, payment transactions, and customer service recordings, retains AML/KYC records for 5 years, exports telemetry to US fraud analytics servers, and integrates automated incident alerting.",
+    "jurisdictions": ["EU", "US", "IN", "UK", "CN"],
+    "sector": "fintech"
+  },
+  {
+    "id": "preset-edtech-emotion-tutor",
+    "title": "EdTech: Classroom Engagement & Wellness Tutor (12+)",
+    "description": "Tests EU AI Act Art. 5(1)(f) workplace/education emotion inference ban, COPPA <13, DPDP <18, and FERPA/HIPAA overlaps.",
+    "feature_description": "Classroom and remote learning assistant for students aged 12+ that captures voice audio and infers student emotion and engagement during tutoring sessions, shares performance transcripts with a US cloud analytics provider, and retains educational interaction logs for 4 years.",
+    "jurisdictions": ["EU", "US", "IN", "UK"],
+    "sector": "edtech"
+  }
+]
