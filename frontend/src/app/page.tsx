@@ -1,6 +1,6 @@
 import React from "react";
-import { LexForgeApp } from "@/components/LexForgeApp";
+import { LandingPage } from "@/components/LandingPage";
 
 export default function HomePage() {
-  return <LexForgeApp />;
+  return <LandingPage />;
 }

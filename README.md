@@ -107,3 +107,14 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for schema details and [PROBLEM_ALIGNMENT
 4. **Testing**: `scripts/verify_corpus.py`, `pytest` (>90% backend coverage across corpus adapter, citation verifier, conflict proofs, Rights Guard, amendment engine, API/security, LLM/cache, benchmark), `vitest` + `jest-axe`, and Playwright E2E + `@axe-core/playwright`.
 5. **Accessibility (WCAG 2.2 AA)**: Semantic landmarks (`header`, `nav`, `main`, `footer`), skip-to-main link, keyboard-focusable scroll regions (`tabIndex={0}`), `<th scope="col|row">` + `<caption>` tables, `aria-live="polite"` agent streaming progress, icon + text badges, >= 4.5:1 light/dark contrast without transition artifacts, `prefers-reduced-motion` support, and zero Axe violations across unit and E2E runs.
 6. **Problem Statement Alignment**: Mapped clause-by-clause in [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md) and demonstrated end-to-end via the corpus-derived conflict demo + mid-run `SIMULATED AMENDMENT` diff preset.
+
+---
+
+## Frontend Routes & Design Credits
+
+- **Landing (`/`)**: Neobrutalist light-paper showcase with sticky nav, accessible Pause/Play taxonomy topic marquee (`backend/data/taxonomy.json`), 4-step workflow, 4 feature cards, live backend corpus stats, and mandatory disclaimer footer.
+- **Analyzer (`/analyze`)**: 3-step wizard (`Describe feature` → `Jurisdictions & sector` → `Review & run`) with progressive-disclosure results: single verdict card, 5 tabbed views (`Conflicts`, `Workarounds`, `Specs`, `Citations`, `Amendments`) capped at 3 items per tab with `Show more`, slide-over proof/matrix/section/diff drawers, and a collapsed `Under the hood` accordion.
+- **Resilience & SEO**: Custom `not-found.tsx` (404), `error.tsx`, `loading.tsx`, geometric `icon.svg` favicon, dynamic `opengraph-image.tsx`, and `/api/health` cold-start wake-up handling.
+- **Inspiration & Licensing Credit**:
+  - Motion component patterns (`HeroTextReveal` / SplitText-style reveal, `CountUpStat`, lightweight hover micro-interactions) are inspired by [React Bits](https://reactbits.dev) (`DavidHDev/react-bits`), whose free tier is licensed under the **MIT License + Commons Clause** (free to use/modify in personal and commercial applications; components may not be resold or redistributed as a standalone UI library/template).
+  - Neobrutalist border, hard-offset shadow, and lift/press interaction patterns take inspiration from [BoldKit](https://boldkit.dev) and [neobrutalism.dev](https://neobrutalism.dev), implemented here with zero-dependency plain CSS variables and owned React primitives.

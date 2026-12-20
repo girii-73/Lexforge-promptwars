@@ -1,156 +1,159 @@
 "use client";
 
 import React from "react";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  ArrowLeftRightIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  HelpCircleIcon,
+  MinusCircleIcon,
+  ShieldCheckIcon,
+  WifiIcon,
+  WifiOffIcon,
+} from "@/components/ui/Icons";
+import type { EngineStatus } from "@/hooks/useEngineHealth";
 import type { ConflictType, ObligationStatus, Severity } from "@/types/lexforge";
 
-interface SeverityBadgeProps {
-  severity: Severity;
-}
-
-const SEVERITY_META: Record<Severity, { label: string; className: string }> = {
-  critical: { label: "CRITICAL", className: "badge badge-critical" },
-  high: { label: "HIGH", className: "badge badge-high" },
-  medium: { label: "MEDIUM", className: "badge badge-medium" },
-  low: { label: "LOW", className: "badge badge-low" },
+const SEVERITY_META: Record<Severity, { label: string; tone: BadgeTone }> = {
+  critical: { label: "CRITICAL", tone: "conflict" },
+  high: { label: "HIGH", tone: "overlap" },
+  medium: { label: "MEDIUM", tone: "warning" },
+  low: { label: "LOW", tone: "compatible" },
 };
 
 function SeverityIcon({ severity }: { severity: Severity }) {
-  if (severity === "critical") {
-    return (
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="M8 1.5L14.5 13.5H1.5L8 1.5Z"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M8 6V9.5M8 11.5V12"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  }
-  if (severity === "high") {
-    return (
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.6" />
-        <path
-          d="M8 4.8V8.8M8 10.9V11.4"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  }
-  if (severity === "medium") {
-    return (
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <rect
-          x="2.2"
-          y="2.2"
-          width="11.6"
-          height="11.6"
-          rx="2"
-          stroke="currentColor"
-          strokeWidth="1.6"
-        />
-        <path d="M5 8H11" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.6" />
-      <path
-        d="M5.4 8.2L7.2 10L10.8 6.2"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  if (severity === "critical") return <AlertTriangleIcon size={13} />;
+  if (severity === "high") return <AlertCircleIcon size={13} />;
+  if (severity === "medium") return <MinusCircleIcon size={13} />;
+  return <CheckCircleIcon size={13} />;
 }
 
-export function SeverityBadge({ severity }: SeverityBadgeProps) {
+export function SeverityBadge({ severity }: { severity: Severity }) {
   const meta = SEVERITY_META[severity];
   return (
-    <span className={meta.className}>
-      <SeverityIcon severity={severity} />
-      <span>{meta.label}</span>
-    </span>
+    <Badge tone={meta.tone} icon={<SeverityIcon severity={severity} />}>
+      {meta.label}
+    </Badge>
   );
 }
 
-const CONFLICT_TYPE_META: Record<ConflictType, { label: string; className: string }> = {
-  direct_contradiction: { label: "Direct Contradiction", className: "badge badge-critical" },
-  stricter_overlap: { label: "Stricter Overlap", className: "badge badge-high" },
-  ambiguity_gap: { label: "Ambiguity Gap", className: "badge badge-medium" },
+const CONFLICT_TYPE_META: Record<ConflictType, { label: string; tone: BadgeTone }> = {
+  direct_contradiction: { label: "Direct Contradiction", tone: "conflict" },
+  stricter_overlap: { label: "Stricter Overlap", tone: "overlap" },
+  ambiguity_gap: { label: "Ambiguity Gap", tone: "warning" },
 };
 
 export function ConflictTypeBadge({ type }: { type: ConflictType }) {
   const meta = CONFLICT_TYPE_META[type];
   return (
-    <span className={meta.className}>
-      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="M3 5H13M3 11H13M6 2L3 5L6 8M10 8L13 11L10 14"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span>{meta.label}</span>
-    </span>
+    <Badge tone={meta.tone} icon={<ArrowLeftRightIcon size={13} />}>
+      {meta.label}
+    </Badge>
   );
 }
 
-const OBLIGATION_META: Record<ObligationStatus, { label: string; className: string }> = {
-  prohibited_or_high_risk: { label: "Prohibited / High Risk", className: "badge badge-critical" },
-  restricted: { label: "Restricted", className: "badge badge-high" },
-  conditional: { label: "Conditional", className: "badge badge-medium" },
-  compliant_with_controls: { label: "Controls Required", className: "badge badge-low" },
-  not_found: { label: "No Provision Found", className: "badge badge-neutral" },
+const OBLIGATION_META: Record<
+  ObligationStatus,
+  { label: string; tone: BadgeTone; icon: React.ReactNode }
+> = {
+  prohibited_or_high_risk: {
+    label: "Prohibited / High Risk",
+    tone: "conflict",
+    icon: <AlertTriangleIcon size={13} />,
+  },
+  restricted: {
+    label: "Restricted",
+    tone: "overlap",
+    icon: <AlertCircleIcon size={13} />,
+  },
+  conditional: {
+    label: "Conditional",
+    tone: "warning",
+    icon: <MinusCircleIcon size={13} />,
+  },
+  compliant_with_controls: {
+    label: "Controls Required",
+    tone: "compatible",
+    icon: <CheckCircleIcon size={13} />,
+  },
+  not_found: {
+    label: "No Provision Found",
+    tone: "unknown",
+    icon: <HelpCircleIcon size={13} />,
+  },
 };
 
 export function ObligationStatusBadge({ status }: { status: ObligationStatus }) {
   const meta = OBLIGATION_META[status];
   return (
-    <span className={meta.className}>
-      <SeverityIcon
-        severity={
-          status === "prohibited_or_high_risk"
-            ? "critical"
-            : status === "restricted"
-              ? "high"
-              : status === "conditional"
-                ? "medium"
-                : "low"
-        }
-      />
-      <span>{meta.label}</span>
-    </span>
+    <Badge tone={meta.tone} icon={meta.icon}>
+      {meta.label}
+    </Badge>
+  );
+}
+
+export function MatrixRelationBadge({
+  relation,
+}: {
+  relation: "conflict" | "compatible" | "not_applicable" | "unknown";
+}) {
+  if (relation === "conflict") {
+    return (
+      <Badge tone="conflict" icon={<AlertTriangleIcon size={13} />}>
+        Conflict
+      </Badge>
+    );
+  }
+  if (relation === "compatible") {
+    return (
+      <Badge tone="compatible" icon={<CheckCircleIcon size={13} />}>
+        Compatible
+      </Badge>
+    );
+  }
+  if (relation === "not_applicable") {
+    return (
+      <Badge tone="unknown" icon={<MinusCircleIcon size={13} />}>
+        Not applicable
+      </Badge>
+    );
+  }
+  return (
+    <Badge tone="unknown" icon={<HelpCircleIcon size={13} />}>
+      Unknown
+    </Badge>
   );
 }
 
 export function VerbatimVerifiedBadge() {
   return (
-    <span className="badge badge-verified">
-      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="M3 8.5L6.5 12L13 4.5"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span>Verbatim Corpus Citation</span>
-    </span>
+    <Badge tone="compatible" icon={<ShieldCheckIcon size={13} />}>
+      Verbatim Verified
+    </Badge>
+  );
+}
+
+export function EngineStatusPill({ status }: { status: EngineStatus }) {
+  if (status === "online") {
+    return (
+      <Badge tone="compatible" icon={<WifiIcon size={13} />}>
+        Online
+      </Badge>
+    );
+  }
+  if (status === "waking") {
+    return (
+      <Badge tone="warning" icon={<ClockIcon size={13} />}>
+        Waking up
+      </Badge>
+    );
+  }
+  return (
+    <Badge tone="conflict" icon={<WifiOffIcon size={13} />}>
+      Offline
+    </Badge>
   );
 }

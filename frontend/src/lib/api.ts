@@ -21,6 +21,28 @@ export type StreamCallbacks = {
   onAmendmentEvent?: (eventName: string, payload: unknown) => void;
 };
 
+export async function pingHealth(signal?: AbortSignal): Promise<{
+  status: string;
+  provider_mode?: string;
+  sections_loaded?: number;
+  jurisdictions_loaded?: number;
+}> {
+  const response = await fetch(`${API_BASE_URL}/api/health`, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(`Health check failed (HTTP ${response.status}).`);
+  }
+  return (await response.json()) as {
+    status: string;
+    provider_mode?: string;
+    sections_loaded?: number;
+    jurisdictions_loaded?: number;
+  };
+}
+
 export async function fetchConfig(signal?: AbortSignal): Promise<ConfigResponse> {
   const response = await fetch(`${API_BASE_URL}/api/config`, {
     method: "GET",

@@ -18,6 +18,7 @@ const cspDirectives = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  devIndicators: false,
   allowedDevOrigins: ["localhost", "127.0.0.1"],
   async headers() {
     return [
